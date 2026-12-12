@@ -104,7 +104,8 @@
       <button data-section="products" onclick="showPromo()">🔥 Promo</button>
       <button data-section="credit" onclick="showSection('credit')">📋 Crédit clients</button>
       <button data-section="tickets" onclick="showSection('tickets')">🎟️ Tickets</button>
-      <!--<button onclick="openQrScanner()">📷 Scanner</button>-->
+      <button data-section="cashMovements" onclick="showSection('cashMovements')">💰Caisse</button <!--<button
+        onclick="openQrScanner()">📷 Scanner</button>-->
 
 
       <!--<button onclick="fixSales()">Corriger CA ⚙️</button>-->
@@ -153,6 +154,9 @@
       </button>
 
       <!--<button onclick="openQrScanner()">📷 Scanner</button>-->
+      <button data-section="cashMovements" onclick="showSection('cashMovements'); setActiveMobileMenu('cashMovements')">
+        💰<br>Caisse
+      </button>
 
     </section>
 
@@ -682,6 +686,139 @@
 
     </section>
 
+    <!--=========Section Caisse ==============-->
+    <section id="cashMovementsSection" class="card-outer" style="display:none;">
+      <div class="card-inner">
+        <div class="cash-header">
+          <h2>💰Mouvements de caisse</h2>
+          <button class="btn-primary" onclick="showCashMovementModal()">
+            ➕ Nouveau mouvement
+          </button>
+        </div>
+
+        <div class="cash-filters">
+          <span>Du</span>
+          <input type="date" id="cashFromDate">
+          <span>Au</span>
+          <input type="date" id="cashToDate">
+
+          <select id="cashTypeFilter">
+            <option value="">Tous les types</option>
+            <option value="income">Entrée</option>
+            <option value="expense">Sortie</option>
+          </select>
+        </div>
+
+        <div class="cash-stats">
+
+          <div class="cash-card">
+            <span>💵 Encaissements</span>
+            <strong id="cashIncome">
+              0 GNF
+            </strong>
+          </div>
+
+          <div class="cash-card">
+            <span>💸 Décaissements</span>
+            <strong id="cashExpense">
+              0 GNF
+            </strong>
+          </div>
+
+          <div class="cash-card">
+            <span>💰 Solde de caisse</span>
+            <strong id="cashBalance">
+              0 GNF
+            </strong>
+          </div>
+
+        </div>
+
+        <div id="cashMovementsTable">
+
+          Aucun mouvement enregistré.
+
+        </div>
+
+      </div>
+    </section>
+
+    <!--=========Section Modal Mouvement de Caisse ==============-->
+    <section>
+      <div id="cashMovementModal" class="cash-modal-overlay" style="display:none;">
+
+        <div class="cash-modal-content">
+
+          <div class="cash-modal-header">
+            <h3>💰 Nouveau mouvement de caisse</h3>
+
+            <button type="button" class="cash-modal-close" onclick="closeCashMovementModal()">
+              ✕
+            </button>
+          </div>
+
+          <form id="cashMovementForm">
+
+            <!-- TYPE -->
+            <label for="cashMovementType">
+              Type de mouvement
+            </label>
+
+            <select id="cashMovementType" required>
+              <option value="">Sélectionner un type</option>
+              <option value="income">🟢 Entrée</option>
+              <option value="expense">🔴 Sortie</option>
+            </select>
+
+            <!-- CATÉGORIE -->
+            <label for="cashMovementCategory">
+              Catégorie
+            </label>
+
+            <input type="text" id="cashMovementCategory" placeholder="Ex : Dépôt, transport, fournitures..." required>
+
+            <!-- MONTANT -->
+            <label for="cashMovementAmount">
+              Montant (GNF)
+            </label>
+
+            <input type="number" id="cashMovementAmount" placeholder="Ex : 50000" min="1" step="1" required>
+
+            <!-- MODE DE PAIEMENT -->
+            <label for="cashMovementPaymentMethod">
+              Mode de paiement
+            </label>
+
+            <select id="cashMovementPaymentMethod" required>
+              <option value="cash">Espèces</option>
+              <option value="mobile">Mobile Money</option>
+            </select>
+
+            <!-- COMMENTAIRE -->
+            <label for="cashMovementComment">
+              Commentaire (facultatif)
+            </label>
+
+            <textarea id="cashMovementComment" rows="3" placeholder="Informations complémentaires..."></textarea>
+
+            <div class="cash-modal-actions">
+
+              <button type="button" class="btn-secondary" onclick="closeCashMovementModal()">
+                Annuler
+              </button>
+
+              <button type="submit" class="btn-primary">
+                ✅ Enregistrer
+              </button>
+
+            </div>
+
+          </form>
+
+        </div>
+
+      </div>
+    </section>
     <!--=========Section Credit payment Modal ==============-->
     <section>
       <div id="creditPaymentModal" class="modal" style="display:none;">
@@ -787,6 +924,7 @@
   <script src="js/admin/models/productsSupabase.js"></script>
   <script src="js/admin/models/stockmvtSupabase.js"></script>
   <script src="js/admin/models/salesSupabase.js"></script>
+  <script src="js/admin/models/cashmvtSupabase.js"></script>
 
 
 </body>

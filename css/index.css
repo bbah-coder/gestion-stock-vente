@@ -1420,3 +1420,314 @@ td:first-child {
 #creditPaymentModal .modal-actions button {
   flex: 1;
 }
+
+/*CSS CAISSE*/
+.cash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+
+  .cash-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cash-header h3 {
+    text-align: center;
+    margin: 0;
+  }
+
+  .cash-header button {
+    width: 100%;
+  }
+
+}
+
+.cash-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.cash-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+.cash-card span {
+  display: block;
+  margin-bottom: 8px;
+  color: #666;
+}
+
+.cash-card strong {
+  font-size: 20px;
+}
+
+.cash-filters span {
+  display: inline-block;
+  min-width: 24px;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.cash-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 15px;
+}
+
+.cash-filters {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 15px;
+  margin-bottom: 15px;
+}
+
+
+.cash-filters input,
+.cash-filters select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+
+  .cash-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+}
+
+/* ============================= */
+/* MODAL MOUVEMENT DE CAISSE */
+/* ============================= */
+
+.cash-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 15px;
+}
+
+.cash-modal-content {
+  background: #fff;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: 22px;
+  box-sizing: border-box;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.2);
+}
+
+.cash-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.cash-modal-header h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.cash-modal-close {
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.cash-modal-content label {
+  display: block;
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+
+.cash-modal-content input,
+.cash-modal-content select,
+.cash-modal-content textarea {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+.cash-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.cash-modal-actions button {
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .cash-modal-content {
+    padding: 16px;
+  }
+
+  .cash-modal-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.cash-movement-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 16px;
+  margin-top: 12px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.cash-movement-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cash-movement-info small {
+  color: #64748b;
+}
+
+.cash-movement-amount {
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.cash-movement-amount.income {
+  color: #16a34a;
+}
+
+.cash-movement-amount.expense {
+  color: #dc2626;
+}
+
+.cash-movement-amount.transfer {
+  color: #2563eb;
+}
+
+@media (max-width: 480px) {
+  .cash-movement-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cash-movement-amount {
+    align-self: flex-end;
+  }
+}
+
+.cash-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.cash-load-more button {
+  padding: 11px 24px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ============================== */
+/* REGROUPEMENT PAR MOIS */
+/* ============================== */
+
+.cash-month-title {
+  margin: 24px 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e3a5f;
+  text-transform: uppercase;
+}
+
+/* ============================== */
+/* REGROUPEMENT PAR JOUR */
+/* ============================== */
+
+.cash-day-title {
+  margin: 14px 0 10px;
+  padding-left: 8px;
+  border-left: 3px solid #3498db;
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  text-transform: capitalize;
+}
+
+/* ============================== */
+/* HEURE ET MONTANT */
+/* ============================== */
+
+.cash-movement-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  align-self: stretch;
+}
+
+.cash-movement-time {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+/* ============================== */
+/* RESPONSIVE MOBILE */
+/* ============================== */
+
+@media (max-width: 480px) {
+
+  .cash-movement-right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .cash-month-title {
+    margin-top: 18px;
+  }
+
+}

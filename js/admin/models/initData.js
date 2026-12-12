@@ -57,6 +57,23 @@ async function initializeLocalData() {
 
         }
 
+        // Mouvement de caisse
+
+        const cashMovements =
+            await getCashMovementsSupabase(shopId);
+
+        if (cashMovements?.length) {
+
+            await db.cashMovements.bulkPut(cashMovements);
+
+            //console.log(`✅ ${cashMovements.length} mouvements de caisse importés`);
+
+        }
+
+        // ==============================
+        // INITIALISATION TERMINÉE
+        // ==============================
+
         localStorage.setItem(
             "first_sync_done",
             "true"
@@ -84,12 +101,14 @@ async function bootstrapData() {
     const profilesCount = await db.profiles.count();
     const movementsCount = await db.stockMovements.count();
     const saleReturnCount = await db.saleReturns.count();
+    const cashMovementsCount = await db.cashMovements.count();
 
     if (
         productsCount === 0 ||
         profilesCount === 0 ||
         movementsCount === 0 ||
-        saleReturnCount === 0
+        saleReturnCount === 0 ||
+        cashMovementsCount === 0
     ) {
         await initializeLocalData();
     }

@@ -1,6 +1,6 @@
 const db = new Dexie("POS_DB");
 
-db.version(3).stores({
+db.version(4).stores({
 
     products: `
         id,
@@ -51,6 +51,15 @@ db.version(3).stores({
         product_id,
         return_type,
         created_at
+    `,
+    cashMovements: `
+        id,
+        shop_id,
+        type,
+        catagory,
+        amount,
+        created_at,
+        pending_sync
     `,
 
     settings: `
@@ -1012,5 +1021,94 @@ async function getPendingSaleReturns() {
             r => r.pending_sync === true
         )
         .toArray();
+
+}
+
+//Sync pending mouvement caisse
+
+async function syncCashMovements() {
+
+    // ==============================
+    // 1. MOUVEMENTS EN ATTENTE
+    // ==============================
+
+    const pendingMovements = await db.cashMovements
+        .filter(m => m.pending_sync === true)
+        .toArray();
+
+    if (pendingMovements.length === 0) {
+        return;
+    }
+
+    //console.log(`🔄 ${pendingMovements.length} mouvement(s) de caisse à synchroniser`);
+
+    let successCount = 0;
+    let errorCount = 0;
+
+    // ==============================
+    // 2. SYNCHRONISATION
+    // ==============================
+
+    for (const movement of pendingMovements) {
+
+        try {
+
+            const { pending_sync, sync_action, ...remoteMovement } =
+                movement;
+
+            const { data, error } = await supabaseClient
+                .from("cash_movements")
+                .upsert(remoteMovement, {
+                    onConflict: "id"
+                })
+                .select()
+                .single();
+
+            if (error) {
+                throw error;
+            }
+
+            // ==============================
+            // 3. MISE À JOUR INDEXEDDB
+            // ==============================
+
+            await db.cashMovements.put({
+
+                ...movement,
+                ...data,
+
+                pending_sync: false,
+                sync_action: null
+
+            });
+
+            successCount++;
+
+            //console.log("✅ Mouvement synchronisé :", movement.id);
+
+        } catch (error) {
+
+            errorCount++;
+
+            console.error(
+                "❌ Erreur synchronisation mouvement :",
+                movement.id,
+                error
+            );
+
+        }
+
+    }
+
+    console.log("📊 Synchronisation caisse :", {
+        successCount,
+        errorCount
+    });
+
+    if (errorCount > 0) {
+        throw new Error(
+            `${errorCount} mouvement(s) de caisse non synchronisé(s)`
+        );
+    }
 
 }

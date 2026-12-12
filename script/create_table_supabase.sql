@@ -915,3 +915,43 @@ foreign key (product_id)
 references public.products(id)
 on delete cascade;
 
+************Table cash_movements***************
+create table cash_movements (
+    id uuid primary key default gen_random_uuid(),
+    shop_id uuid not null,
+    type text not null,
+    category text not null,
+    amount numeric not null default 0,
+    payment_method text,
+    invoice_number text,
+    reference text,
+    comment text,
+    created_by text,
+    created_at timestamptz default now(),
+    updated_at timestamptz default now(),
+);
+alter table cash_movements
+add column invoice_number text;
+****************RLS cash_movements*************************
+alter table public.cash_movements
+enable row level security;
+
+create policy cash_movements_select_policy
+on public.cash_movements
+for select
+to authenticated
+using (
+    shop_id = public.my_shop_id()
+    OR
+    public.is_super_admin()
+);
+
+create policy cash_movements_insert_policy
+on public.cash_movements
+for insert
+to authenticated
+with check (
+    shop_id = public.my_shop_id()
+    OR
+    public.is_super_admin()
+);

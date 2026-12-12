@@ -755,3 +755,28 @@ function generateInvoiceNumber() {
   return `FAC-${today}-${String(countToday).padStart(4, "0")}`;
 
 }
+
+
+/************************************************************
+ * Fonction de filtre entre deux dates
+ ***********************************************************/
+function isInPeriod(date, fromDate, toDate) {
+
+  const d = new Date(date);
+
+  if (fromDate) {
+    const from = new Date(fromDate);
+    from.setHours(0, 0, 0, 0);
+
+    if (d < from) return false;
+  }
+
+  if (toDate) {
+    const to = new Date(toDate);
+    to.setHours(23, 59, 59, 999);
+
+    if (d > to) return false;
+  }
+
+  return true;
+}

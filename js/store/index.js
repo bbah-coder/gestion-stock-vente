@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 });
 
+
 /************************************************************
  * 📡 SYNCHRO AVANCÉE (écoute Realtime)
  ************************************************************/
@@ -276,16 +277,148 @@ function startProductsRealtime() {
       }
     )
 
-    .subscribe((status) => {
+    // =====================================
+    // REALTIME : MOUVEMENTS DE CAISSE
+    // =====================================
+
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "cash_movements"
+      },
+
+      async (payload) => {
+        console.log(
+          "📡 ÉVÉNEMENT CAISSE REÇU :",
+          payload
+        );
+
+        try {
+
+          // Vérifier le magasin connecté
+          const currentShopId =
+            await getCurrentShopId();
+
+          if (!currentShopId) return;
+
+          // ==============================
+          // INSERT / UPDATE
+          // ==============================
+
+          if (
+            payload.eventType === "INSERT" ||
+            payload.eventType === "UPDATE"
+          ) {
+
+            const movement = payload.new;
+
+            if (
+              movement.shop_id !== currentShopId
+            ) {
+              return;
+            }
+
+            // Préserver une modification locale en attente
+            const localMovement =
+              await db.cashMovements.get(movement.id);
+
+            if (localMovement?.pending_sync === true) {
+              return;
+            }
+
+            // Mise à jour IndexedDB
+            await db.cashMovements.put({
+              ...movement,
+              pending_sync: false
+            });
+
+            console.log(
+              "✅ Mouvement caisse reçu via Realtime",
+              movement.id
+            );
+
+          }
+
+          // ==============================
+          // DELETE
+          // ==============================
+
+          if (payload.eventType === "DELETE") {
+
+            const movementId = payload.old?.id;
+
+            if (!movementId) return;
+
+            const localMovement =
+              await db.cashMovements.get(movementId);
+
+            if (
+              localMovement?.shop_id !== currentShopId ||
+              localMovement?.pending_sync === true
+            ) {
+              return;
+            }
+
+            await db.cashMovements.delete(movementId);
+
+          }
+
+          // ==============================
+          // ACTUALISATION DE LA CAISSE
+          // ==============================
+
+          await renderCashMovements();
+
+        } catch (error) {
+
+          console.error(
+            "❌ Erreur Realtime caisse :",
+            error
+          );
+
+        }
+
+      }
+    )
+
+    .subscribe((status, err) => {
+
+      console.log("📡 Statut Realtime :", status);
+
+      if (status === "SUBSCRIBED") {
+
+        console.log("✅ Realtime connecté");
+
+      }
 
       if (status === "CHANNEL_ERROR") {
+
         console.error(
-          "Erreur Realtime"
+          "❌ Erreur Realtime :",
+          err
         );
+
+      }
+
+      if (status === "TIMED_OUT") {
+
+        console.warn(
+          "⏳ Realtime : délai de connexion dépassé"
+        );
+
+      }
+
+      if (status === "CLOSED") {
+
+        console.warn(
+          "🔌 Realtime : canal fermé"
+        );
+
       }
 
     });
-
   return channel;
 }
 
@@ -298,6 +431,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   saleReturns = await loadSaleReturns();
 
   sales = await loadSales();
+
+  // ✅ Charger les mouvements de caisse
+  await loadCashMovements();
 
   //console.log("✅ Ventes chargées :", sales.length);
 
@@ -512,7 +648,8 @@ async function showSection(section, options = {}) {
     "chartsSection",
     "lowStockSection",
     "creditSection",
-    "ticketsSection"
+    "ticketsSection",
+    "cashMovementsSection"
   ];
 
   sections.forEach(id => {
@@ -607,6 +744,17 @@ async function showSection(section, options = {}) {
     const btn = document.getElementById("cartBtnMobile");
     if (btn)
       btn.classList.add("active");
+  }
+  if (section === "cashMovements") {
+
+    const el = document.getElementById("cashMovementsSection");
+
+    if (el) {
+      el.style.display = "block";
+    }
+
+    renderCashMovements();
+
   }
 
 }
@@ -805,6 +953,9 @@ async function handleOnlineSync() {
     await syncProfiles();
 
     await syncSales();
+
+    // ✅ Synchronisation des mouvements de caisse
+    await syncCashMovements();
 
     if (
       typeof syncShops === "function"

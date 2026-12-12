@@ -1,6 +1,8 @@
 /************************************************************
- * 🧠 Tickets client
+ * 🧠 Tickets client et Mouvement de caisse
 ************************************************************/
+
+let cashVisibleCount = 5; //✅ 4 cartes par défaut à afficher pour les mouvement de caisse
 
 const ticketPerPage = 4; // ✅ 4 tickets par défaut
 let showAllTickets = false;
@@ -1139,3 +1141,710 @@ async function generateInvoicePDF(id) {
   );
 
 }
+
+//Render mvt de caisse
+
+async function renderCashMovements() {
+
+  // Gestion des périodes
+  const fromDate = document.getElementById("cashFromDate")?.value;
+  const toDate = document.getElementById("cashToDate")?.value;
+
+  // Magasin courant
+  const currentShopId = await getCurrentShopId();
+
+  if (!currentShopId) {
+    return [];
+  }
+
+  // ==============================
+  // VENTES
+  // ==============================
+
+  const sales = await db.sales
+    .where("shop_id")
+    .equals(currentShopId)
+    .toArray();
+
+  const filteredSales =
+    (!fromDate && !toDate)
+      ? sales
+      : sales.filter(s =>
+        isInPeriod(
+          s.date || s.created_at,
+          fromDate,
+          toDate
+        )
+      );
+
+  // ==============================
+  // MOUVEMENTS DE CAISSE
+  // ==============================
+
+  const movements = await db.cashMovements
+    .where("shop_id")
+    .equals(currentShopId)
+    .toArray();
+
+  const filteredMovements =
+    (!fromDate && !toDate)
+      ? movements
+      : movements.filter(m =>
+        isInPeriod(
+          m.date || m.created_at,
+          fromDate,
+          toDate
+        )
+      );
+
+  // ==============================
+  // VENTES PAYÉES (cash/mobile)
+  // ==============================
+
+  const ventesPayees = filteredSales
+    .filter(s =>
+      s.payment?.status === "PAYÉ" &&
+      s.payment?.type !== "credit"
+    )
+    .reduce(
+      (sum, s) => sum + Number(s.total || 0),
+      0
+    );
+
+  // ==============================
+  // PAIEMENTS DE CRÉDITS
+  // ==============================
+
+  const paiementsCredits = sales
+    .filter(s => s.payment?.type === "credit")
+    .reduce((sum, sale) => {
+
+      const payments =
+        sale.payment?.payments || [];
+
+      const totalPaiements = payments
+        .filter(payment =>
+          isInPeriod(
+            payment.date,
+            fromDate,
+            toDate
+          )
+        )
+        .reduce(
+          (pSum, payment) =>
+            pSum + Number(payment.amount || 0),
+          0
+        );
+
+      return sum + totalPaiements;
+
+    }, 0);
+
+  // ==============================
+  // ENTRÉES MANUELLES
+  // ==============================
+
+  const entreesCaisse = filteredMovements
+    .filter(m => m.type === "income")
+    .reduce(
+      (sum, m) =>
+        sum + Number(m.amount || 0),
+      0
+    );
+
+  // ==============================
+  // DÉCAISSEMENTS
+  // ==============================
+
+  const decaissements = filteredMovements
+    .filter(m => m.type === "expense")
+    .reduce(
+      (sum, m) =>
+        sum + Number(m.amount || 0),
+      0
+    );
+
+  // ==============================
+  // TOTAUX
+  // ==============================
+
+  const encaissements =
+    ventesPayees +
+    paiementsCredits +
+    entreesCaisse;
+
+  const solde =
+    encaissements -
+    decaissements;
+
+  // ==============================
+  // AFFICHAGE
+  // ==============================
+
+  document.getElementById("cashIncome").textContent =
+    `${formatPrice(encaissements)} GNF`;
+
+  document.getElementById("cashExpense").textContent =
+    `${formatPrice(decaissements)} GNF`;
+
+  document.getElementById("cashBalance").textContent =
+    `${formatPrice(solde)} GNF`;
+
+  // ==============================
+  // Les cartes
+  // ==============================
+
+  const tableContainer =
+    document.getElementById("cashMovementsTable");
+
+  // Afficher les détails uniquement si les 2 dates sont renseignées
+
+  if (fromDate && toDate && fromDate > toDate) {
+
+    tableContainer.innerHTML = `
+        <div class="empty-state">
+            La date "Du" doit être antérieure à la date "Au".
+        </div>
+    `;
+
+    return;
+  }
+  if (!fromDate || !toDate) {
+
+    tableContainer.innerHTML = `
+        <div class="empty-state">
+            Sélectionnez une période pour afficher le détail des mouvements.
+        </div>
+    `;
+
+    return;
+  }
+  // ==============================
+  // PRÉPARATION DES CARTES
+  // ==============================
+
+  // Récupérer le type sélectionné
+  const typeFilter =
+    document.getElementById("cashTypeFilter")?.value || "";
+
+  // Préparer les mouvements de la période
+  // ==============================
+  // PRÉPARATION DES DÉTAILS CAISSE
+  // ==============================
+
+  // 1. Mouvements manuels existants
+  const manualMovements = [...filteredMovements];
+
+  // 2. Ventes comptant et Mobile Money
+  const salesMovements = filteredSales
+    .filter(s =>
+      s.payment?.status === "PAYÉ" &&
+      ["cash", "mobile"].includes(s.payment?.type)
+    )
+    .map(s => ({
+
+      id: s.id,
+
+      type: "income",
+
+      category:
+        s.payment?.type === "cash"
+          ? "Vente comptant"
+          : "Vente Mobile Money",
+
+      amount: Number(s.total || 0),
+
+      payment_method: s.payment?.type,
+
+      invoice_number: s.invoiceNumber,
+
+      comment: s.invoiceNumber || "",
+
+      created_by: s.user || "Inconnu",
+
+      created_at: s.date || s.created_at,
+
+      source: "sale"
+
+    }));
+
+  // ==============================
+  // PAIEMENTS DE CRÉDIT
+  // ==============================
+
+  const creditMovements = sales
+    .filter(s => s.payment?.type === "credit")
+    .flatMap(sale => {
+
+      const payments = sale.payment?.payments || [];
+
+      return payments
+        .filter(p =>
+          p.date &&
+          isInPeriod(
+            p.date,
+            fromDate,
+            toDate
+          )
+        )
+        .map((p, index) => ({
+
+          id: `${sale.id}-payment-${index}`,
+
+          type: "income",
+
+          category: "Paiement crédit",
+
+          amount: Number(p.amount || 0),
+
+          // Mode de paiement réel
+          payment_method:
+            p.paymentMethod ||
+            p.payment_method ||
+            "",
+
+          invoice_number: sale.invoiceNumber,
+
+          comment:
+            `Facture ${sale.invoiceNumber || "-"}`,
+
+          created_by: p.created_by || "",
+
+          created_at: p.date,
+
+          // Informations du chèque
+          bank_name: p.bankName || "",
+          cheque_number: p.chequeNumber || "",
+          cheque_date: p.chequeDate || "",
+
+          source: "credit_payment"
+
+        }));
+
+    });
+  // ==============================
+  // FUSION DES MOUVEMENTS
+  // ==============================
+
+  let displayedMovements = [
+    ...manualMovements,
+    ...salesMovements,
+    ...creditMovements
+  ];
+
+  // Appliquer le filtre par type
+  if (typeFilter) {
+
+    displayedMovements = displayedMovements.filter(
+      m => m.type === typeFilter
+    );
+
+  }
+
+  // Trier du plus récent au plus ancien
+  displayedMovements.sort((a, b) =>
+    new Date(b.created_at || b.date) -
+    new Date(a.created_at || a.date)
+  );
+
+  // Nombre total de mouvements
+  const totalMovements = displayedMovements.length;
+
+  // Limiter les mouvements visibles
+  const visibleMovements =
+    displayedMovements.slice(0, cashVisibleCount);
+
+  // Vérification
+  //console.log("Type sélectionné :", typeFilter);
+
+  //console.log("Mouvements à afficher :", displayedMovements);
+
+  // ==============================
+  // AFFICHAGE DES CARTES
+  // ==============================
+
+  if (displayedMovements.length === 0) {
+
+    tableContainer.textContent =
+      "Aucun mouvement trouvé pour cette période.";
+
+    return;
+  }
+
+  const typeLabels = {
+    income: "🟢 Entrée",
+    expense: "🔴 Sortie",
+    transfer: "🔵 Transfert"
+  };
+
+  const paymentLabels = {
+    cash: "Espèces",
+    mobile: "Mobile Money",
+    check: "Chèque"
+  };
+
+  const escapeHTML = (value) =>
+    String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+
+  // ==============================
+  // CARTES GROUPÉES PAR MOIS / JOUR
+  // ==============================
+
+  let currentMonth = "";
+  let currentDay = "";
+
+  let cardsHTML = "";
+
+  visibleMovements.forEach(m => {
+
+    const date = new Date(m.created_at || m.date);
+
+    if (Number.isNaN(date.getTime())) {
+      return;
+    }
+
+    // ==============================
+    // FORMATAGE DES DATES
+    // ==============================
+
+    const monthKey =
+      `${date.getFullYear()}-${date.getMonth()}`;
+
+    const dayKey =
+      `${monthKey}-${date.getDate()}`;
+
+    const monthLabel = date
+      .toLocaleDateString("fr-FR", {
+        month: "long",
+        year: "numeric"
+      })
+      .toUpperCase();
+
+    const dayLabel = date
+      .toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+
+    const hourLabel = date
+      .toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+
+    // ==============================
+    // EN-TÊTE DU MOIS
+    // ==============================
+
+    if (monthKey !== currentMonth) {
+
+      cardsHTML += `
+            <div class="cash-month-title">
+                ${monthLabel}
+            </div>
+        `;
+
+      currentMonth = monthKey;
+      currentDay = "";
+    }
+
+    // ==============================
+    // EN-TÊTE DU JOUR
+    // ==============================
+
+    if (dayKey !== currentDay) {
+
+      cardsHTML += `
+            <div class="cash-day-title">
+                ${dayLabel}
+            </div>
+        `;
+
+      currentDay = dayKey;
+    }
+
+    // ==============================
+    // TYPE ET MONTANT
+    // ==============================
+
+    const sign =
+      m.type === "income" ? "+" :
+        m.type === "expense" ? "-" : "";
+
+    const typeLabel =
+      typeLabels[m.type] || escapeHTML(m.type);
+
+    const paymentLabel =
+      paymentLabels[m.payment_method] ||
+      escapeHTML(m.payment_method || "-");
+
+    // ==============================
+    // CARTE DU MOUVEMENT
+    // ==============================
+
+    cardsHTML += `
+        <div class="cash-movement-card">
+
+            <div class="cash-movement-info">
+
+                <strong>
+                    ${typeLabel} -
+                    ${escapeHTML(m.category)}
+                </strong>
+
+                <small>
+                    📅 ${date.toLocaleDateString("fr-FR")}
+                </small>
+
+                <small>
+                    💳 ${paymentLabel}
+                </small>
+                ${m.payment_method === "check" ? `
+    ${m.bank_name ? `
+        <small>
+            🏦 Banque : ${escapeHTML(m.bank_name)}
+        </small>
+    ` : ""}
+
+    ${m.cheque_number ? `
+        <small>
+            🧾 N° chèque : ${escapeHTML(m.cheque_number)}
+        </small>
+    ` : ""}
+
+    ${m.cheque_date ? `
+        <small>
+            📅 Date chèque : ${escapeHTML(m.cheque_date)}
+        </small>
+    ` : ""}
+` : ""}
+
+                <small>
+                    👤 ${escapeHTML(m.created_by || "Inconnu")}
+                </small>
+
+                ${m.comment ? `
+                    <small>
+                        💬 ${escapeHTML(m.comment)}
+                    </small>
+                ` : ""}
+
+            </div>
+
+            <div class="cash-movement-right">
+
+                <span class="cash-movement-time">
+                    ${hourLabel}
+                </span>
+
+                <div class="cash-movement-amount ${escapeHTML(m.type)}">
+                    ${sign}${formatPrice(Number(m.amount) || 0)} GNF
+                </div>
+
+            </div>
+
+        </div>
+    `;
+  });
+
+  // Injecter les cartes
+  tableContainer.innerHTML = cardsHTML;
+
+  // ==============================
+  // BOUTON AFFICHER PLUS
+  // ==============================
+
+  if (cashVisibleCount < totalMovements) {
+
+    const remaining =
+      totalMovements - cashVisibleCount;
+
+    tableContainer.insertAdjacentHTML(
+      "beforeend",
+      `
+        <div class="cash-load-more">
+            <button
+                type="button"
+                id="cashLoadMoreBtn"
+                class="btn-primary"
+            >
+                Afficher plus (${remaining} restants)
+            </button>
+        </div>
+        `
+    );
+
+    document.getElementById("cashLoadMoreBtn")
+      .addEventListener("click", () => {
+
+        cashVisibleCount += 5;
+
+        renderCashMovements();
+
+      });
+
+  }
+
+}
+
+// ==============================
+// FILTRES DE CAISSE
+// ==============================
+
+const cashFromDate =
+  document.getElementById("cashFromDate");
+
+const cashToDate =
+  document.getElementById("cashToDate");
+
+const cashTypeFilter =
+  document.getElementById("cashTypeFilter");
+
+
+// ==============================
+// GESTION DES FILTRES
+// ==============================
+
+function handleCashDateFilter() {
+
+  cashVisibleCount = 5;
+
+  const fromDate = cashFromDate?.value;
+  const toDate = cashToDate?.value;
+
+  // Retour au cumul global
+  if (!fromDate && !toDate) {
+    renderCashMovements();
+    return;
+  }
+
+  // Attendre les deux dates
+  if (!fromDate || !toDate) {
+    return;
+  }
+
+  renderCashMovements();
+}
+
+
+// ==============================
+// ÉVÉNEMENTS DES FILTRES
+// ==============================
+
+// Date de début
+cashFromDate?.addEventListener(
+  "input",
+  handleCashDateFilter
+);
+
+// Date de fin
+cashToDate?.addEventListener(
+  "input",
+  handleCashDateFilter
+);
+
+// Type de mouvement
+cashTypeFilter?.addEventListener(
+  "change",
+  handleCashDateFilter
+);
+
+//Function Modal mouvement de caisse manuel
+
+// Ouvrir le modal
+function showCashMovementModal() {
+
+  const modal =
+    document.getElementById("cashMovementModal");
+
+  if (!modal) return;
+
+  document.getElementById("cashMovementForm").reset();
+
+  modal.style.display = "flex";
+}
+
+
+// Fermer le modal
+function closeCashMovementModal() {
+
+  const modal =
+    document.getElementById("cashMovementModal");
+
+  if (!modal) return;
+
+  modal.style.display = "none";
+}
+
+//Chargement formulaire modal mouvement caisse 
+
+document.getElementById("cashMovementForm")
+  ?.addEventListener("submit", async function (event) {
+
+    event.preventDefault();
+
+    const submitBtn =
+      this.querySelector('button[type="submit"]');
+
+    if (submitBtn.disabled) return;
+
+    const type =
+      document.getElementById("cashMovementType").value;
+
+    const category =
+      document.getElementById("cashMovementCategory").value.trim();
+
+    const amount =
+      Number(document.getElementById("cashMovementAmount").value);
+
+    const paymentMethod =
+      document.getElementById("cashMovementPaymentMethod").value;
+
+    const comment =
+      document.getElementById("cashMovementComment").value.trim();
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "⏳ Enregistrement...";
+
+    try {
+
+      await addCashMovement({
+
+        type,
+        category,
+        amount,
+        paymentMethod,
+        comment
+
+      });
+
+      showToast("✅ Mouvement enregistré avec succès");
+
+      closeCashMovementModal();
+
+      this.reset();
+
+    } catch (error) {
+
+      console.error("❌ Erreur mouvement caisse :", error);
+
+      showToast(
+        "❌ " + (error.message || "Erreur d'enregistrement")
+      );
+
+    } finally {
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = "✅ Enregistrer";
+
+    }
+
+  });
