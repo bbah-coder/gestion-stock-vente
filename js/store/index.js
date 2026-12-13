@@ -290,10 +290,7 @@ function startProductsRealtime() {
       },
 
       async (payload) => {
-        console.log(
-          "📡 ÉVÉNEMENT CAISSE REÇU :",
-          payload
-        );
+        //console.log("📡 ÉVÉNEMENT CAISSE REÇU :", payload);
 
         try {
 
@@ -334,10 +331,7 @@ function startProductsRealtime() {
               pending_sync: false
             });
 
-            console.log(
-              "✅ Mouvement caisse reçu via Realtime",
-              movement.id
-            );
+            //console.log("✅ Mouvement caisse reçu via Realtime", movement.id);
 
           }
 

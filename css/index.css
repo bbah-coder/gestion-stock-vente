@@ -1550,7 +1550,7 @@ td:first-child {
 
 .cash-modal-header h3 {
   margin: 0;
-  font-size: 19px;
+  font-size: 16px;
 }
 
 .cash-modal-close {
@@ -1574,7 +1574,7 @@ td:first-child {
   border: 1px solid #ddd;
   border-radius: 8px;
   box-sizing: border-box;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .cash-modal-actions {

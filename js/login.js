@@ -192,8 +192,18 @@ async function login() {
   // ✅ ✅ ✅ SI ONLINE OK
   if (onlineSuccess && profile) {
 
+    // Vérification du compte désactivé
     if (profile.active === false) {
       errorEl.innerText = "⛔ Compte désactivé";
+
+      // Fermer la session Supabase
+      await supabaseClient.auth.signOut();
+
+      // Réinitialiser le bouton
+      loginBtn.disabled = false;
+      loginSpinner.style.display = "none";
+      loginText.textContent = "Se connecter";
+
       return;
     }
 

@@ -1784,6 +1784,66 @@ function closeCashMovementModal() {
   modal.style.display = "none";
 }
 
+//Catégories dynamiques
+function updateCashMovementCategories() {
+
+  const type =
+    document.getElementById("cashMovementType").value;
+
+  const categorySelect =
+    document.getElementById("cashMovementCategory");
+
+  const categories = {
+
+    income: [
+      "Dépôt en caisse",
+      "Transfert banque vers caisse",
+      "Apport de fonds",
+      "Remboursement fournisseur",
+      "Autre entrée"
+    ],
+
+    expense: [
+      "Achat de marchandises",
+      "Achat de fournitures",
+      "Frais de transport",
+      "Frais de livraison",
+      "Loyer",
+      "Électricité",
+      "Eau",
+      "Salaire",
+      "Frais bancaires",
+      "Transfert caisse vers banque",
+      "Retrait personnel",
+      "Autre sortie"
+    ]
+
+  };
+
+  // Réinitialiser les catégories
+  categorySelect.innerHTML =
+    '<option value="">Sélectionner une catégorie</option>';
+
+  // Ajouter les catégories correspondant au type
+  (categories[type] || []).forEach(category => {
+
+    const option = document.createElement("option");
+
+    option.value = category;
+    option.textContent = category;
+
+    categorySelect.appendChild(option);
+
+  });
+
+}
+
+document.getElementById("cashMovementType")
+  ?.addEventListener(
+    "change",
+    updateCashMovementCategories
+  );
+
 //Chargement formulaire modal mouvement caisse 
 
 document.getElementById("cashMovementForm")
