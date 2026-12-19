@@ -1198,6 +1198,35 @@ async function renderCashMovements() {
       );
 
   // ==============================
+  // RETOURS CLIENTS
+  // ==============================
+
+  const saleReturns = await db.saleReturns
+    .where("shop_id")
+    .equals(currentShopId)
+    .toArray();
+
+  const filteredReturns =
+    (!fromDate && !toDate)
+      ? saleReturns
+      : saleReturns.filter(r =>
+        isInPeriod(
+          r.created_at,
+          fromDate,
+          toDate
+        )
+      );
+
+  // Remboursements clients
+  const remboursementsClients = filteredReturns
+    .filter(r => r.return_type === "refund")
+    .reduce(
+      (sum, r) =>
+        sum + Number(r.total_amount || 0),
+      0
+    );
+
+  // ==============================
   // VENTES PAYÉES (cash/mobile)
   // ==============================
 
@@ -1256,13 +1285,17 @@ async function renderCashMovements() {
   // DÉCAISSEMENTS
   // ==============================
 
-  const decaissements = filteredMovements
+  const sortiesManuelles = filteredMovements
     .filter(m => m.type === "expense")
     .reduce(
       (sum, m) =>
         sum + Number(m.amount || 0),
       0
     );
+
+  const decaissements =
+    sortiesManuelles +
+    remboursementsClients;
 
   // ==============================
   // TOTAUX
@@ -1388,40 +1421,49 @@ async function renderCashMovements() {
           )
         )
         .map((p, index) => ({
-
           id: `${sale.id}-payment-${index}`,
-
           type: "income",
-
           category: "Paiement crédit",
-
           amount: Number(p.amount || 0),
-
           // Mode de paiement réel
           payment_method:
             p.paymentMethod ||
             p.payment_method ||
             "",
-
           invoice_number: sale.invoiceNumber,
-
           comment:
             `Facture ${sale.invoiceNumber || "-"}`,
-
           created_by: p.created_by || "",
-
           created_at: p.date,
-
           // Informations du chèque
           bank_name: p.bankName || "",
           cheque_number: p.chequeNumber || "",
           cheque_date: p.chequeDate || "",
-
           source: "credit_payment"
 
         }));
 
     });
+
+  // ==============================
+  // RETOURS CLIENTS
+  // ==============================
+
+  const returnMovements = filteredReturns
+    .filter(r => r.return_type === "refund")
+    .map(r => ({
+      id: r.id,
+      type: "expense",
+      category: "Remboursement client",
+      amount: Number(r.total_amount || 0),
+      payment_method: "",
+      comment:
+        `Retour : ${r.product_name || "Produit inconnu"}`,
+      created_by: r.created_by || "Inconnu",
+      created_at: r.created_at,
+      source: "sale_return"
+
+    }));
   // ==============================
   // FUSION DES MOUVEMENTS
   // ==============================
@@ -1429,7 +1471,8 @@ async function renderCashMovements() {
   let displayedMovements = [
     ...manualMovements,
     ...salesMovements,
-    ...creditMovements
+    ...creditMovements,
+    ...returnMovements
   ];
 
   // Appliquer le filtre par type
