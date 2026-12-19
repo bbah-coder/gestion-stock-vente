@@ -848,6 +848,12 @@ check (
     )
 );
 
+ALTER TABLE public.profiles
+ADD COLUMN IF NOT EXISTS active_session_id UUID;
+
+ALTER TABLE public.profiles
+ADD COLUMN IF NOT EXISTS session_last_activity TIMESTAMPTZ;
+
 alter table public.shops
 add column created_by uuid;
 
@@ -955,3 +961,95 @@ with check (
     OR
     public.is_super_admin()
 );
+
+************Function start_user_session************************
+CREATE OR REPLACE FUNCTION public.start_user_session()
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    new_session_id UUID;
+    current_session_id UUID;
+    last_activity TIMESTAMPTZ;
+BEGIN
+
+    -- Vérifier l'authentification Supabase
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Utilisateur non authentifié';
+    END IF;
+
+    -- Verrouiller le profil pendant la vérification
+    SELECT
+        active_session_id,
+        session_last_activity
+    INTO
+        current_session_id,
+        last_activity
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND active = true
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Profil introuvable ou désactivé';
+    END IF;
+
+    -- Refuser une deuxième connexion si la session
+    -- précédente est encore valide
+    IF current_session_id IS NOT NULL
+       AND (
+           last_activity IS NULL
+           OR last_activity > NOW() - INTERVAL '1 hour'
+       )
+    THEN
+        RAISE EXCEPTION 'SESSION_ALREADY_ACTIVE';
+    END IF;
+
+    -- Créer une nouvelle session
+    new_session_id := gen_random_uuid();
+
+    UPDATE public.profiles
+    SET
+        active_session_id = new_session_id,
+        session_last_activity = NOW()
+    WHERE id = auth.uid();
+
+    RETURN new_session_id;
+
+END;
+$$;
+
+***************end_user_session*****************
+CREATE OR REPLACE FUNCTION public.end_user_session(
+    p_session_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Utilisateur non authentifié';
+    END IF;
+
+    UPDATE public.profiles
+    SET
+        active_session_id = NULL,
+        session_last_activity = NULL
+    WHERE id = auth.uid()
+      AND active_session_id = p_session_id;
+
+    RETURN FOUND;
+
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.end_user_session(UUID)
+FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.end_user_session(UUID)
+TO authenticated;

@@ -50,7 +50,22 @@ async function initApp() {
   }
 
   if (!ok) return;
+  // ==============================
+  // CONTRÔLE SESSION ACTIVE
+  // ==============================
 
+  // Première vérification
+  await checkActiveSession();
+
+  // Si la session a été remplacée,
+  // arrêter l'initialisation
+  if (sessionReplaced) return;
+
+  // Vérification toutes les 15 secondes
+  setInterval(checkActiveSession, 15000);
+
+  // Vérification au retour d'Internet
+  window.addEventListener("online", checkActiveSession);
   initServiceWorker();
 
   // ✅ Init data
@@ -197,6 +212,83 @@ function clearSearch() {
 /************************************************************
  * 🔐 SESSION
 ************************************************************/
+// ======================================
+// CONTRÔLE DES CONNEXIONS SIMULTANÉES
+// ======================================
+
+let sessionCheckInProgress = false;
+let sessionReplaced = false;
+
+async function checkActiveSession() {
+
+  if (sessionCheckInProgress || sessionReplaced) return;
+
+  // Pas de vérification hors ligne
+  if (!navigator.onLine) return;
+
+  const localSessionId =
+    localStorage.getItem("activeSessionId");
+
+  const userId =
+    localStorage.getItem("userId");
+
+  if (!localSessionId || !userId) return;
+
+  sessionCheckInProgress = true;
+
+  try {
+
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("active_session_id")
+      .eq("id", userId)
+      .single();
+
+    if (error) {
+      console.error(
+        "Erreur vérification session :",
+        error
+      );
+      return;
+    }
+
+    if (data.active_session_id !== localSessionId) {
+
+      sessionReplaced = true;
+
+      console.warn(
+        "⚠️ Session remplacée par une autre connexion"
+      );
+
+      // Bloquer la session locale
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("activeSessionId");
+
+      alert(
+        "🔒 SESSION TERMINÉE\n\n" +
+        "Votre compte vient d'être connecté sur un autre appareil.\n\n" +
+        "Pour des raisons de sécurité, cette session a été fermée.\n\n" +
+        "Veuillez vous reconnecter pour continuer."
+      );
+
+      await supabaseClient.auth.signOut();
+
+      window.location.href = "login.html";
+    }
+
+  } catch (err) {
+
+    console.error(
+      "Erreur contrôle session :",
+      err
+    );
+
+  } finally {
+
+    sessionCheckInProgress = false;
+
+  }
+}
 /************************************************************
  * ⏱️ TIMERS / ACTIVITÉ
  ************************************************************/

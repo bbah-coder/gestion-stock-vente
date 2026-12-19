@@ -207,6 +207,64 @@ async function login() {
       return;
     }
 
+    // ==============================
+    // CRÉATION DE LA SESSION ACTIVE
+    // ==============================
+
+    const { data: sessionId, error: sessionError } =
+      await supabaseClient.rpc("start_user_session");
+
+    if (sessionError || !sessionId) {
+
+      console.error(
+        "Erreur création session :",
+        sessionError
+      );
+
+      // Vérifier si une session est déjà active
+      if (
+        sessionError?.message?.includes(
+          "SESSION_ALREADY_ACTIVE"
+        )
+      ) {
+
+        errorEl.innerText =
+          "🔒 Ce compte est déjà connecté sur un autre appareil. " +
+          "Veuillez vous déconnecter de l'autre appareil " +
+          "avant de réessayer.";
+
+      } else {
+
+        errorEl.innerText =
+          "❌ Impossible d'initialiser la session. " +
+          "Veuillez réessayer.";
+
+      }
+
+      // Fermer uniquement la tentative de connexion actuelle
+      await supabaseClient.auth.signOut({
+        scope: "local"
+      });
+
+      // Réinitialiser le bouton
+      loginBtn.disabled = false;
+      loginSpinner.style.display = "none";
+      loginText.textContent = "Se connecter";
+
+      return;
+    }
+
+    // Enregistrer la session autorisée
+    localStorage.setItem(
+      "activeSessionId",
+      sessionId
+    );
+
+    console.log(
+      "✅ Session active créée :",
+      sessionId
+    );
+
     // ✅ stock OFFLINE
     localStorage.setItem("offlineUser", JSON.stringify({
       username: profile.username,
