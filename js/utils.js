@@ -135,6 +135,7 @@ async function initCurrentUserContext() {
 function updateLastActivity() {
   localStorage.setItem("lastActivity", Date.now());
 }
+
 /************************************************************
  * CHARGE LES MAGS DE L'UTILISATEUR CONNECTE
  ***********************************************************/

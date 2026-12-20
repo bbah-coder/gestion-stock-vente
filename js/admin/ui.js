@@ -72,12 +72,103 @@ function updateUserUI() {
 /************************************************************
  * FUNCTION : Changement utilisateur
  ************************************************************/
-function switchUser() {
+async function switchUser() {
 
   if (!confirm("Voulez-vous changer de compte ?")) return;
 
+  // Récupérer la session actuelle
+  const sessionId =
+    localStorage.getItem("activeSessionId");
+
+  // ==============================
+  // 1. LIBÉRER LA SESSION SUPABASE
+  // ==============================
+
+  if (sessionId) {
+
+    try {
+
+      const { data, error } =
+        await supabaseClient.rpc(
+          "end_user_session",
+          {
+            p_session_id: sessionId
+          }
+        );
+
+      if (error || data !== true) {
+
+        console.error(
+          "Erreur libération session :",
+          error
+        );
+
+        alert(
+          "Impossible de libérer la session. " +
+          "Vérifiez votre connexion Internet."
+        );
+
+        return;
+      }
+
+      console.log("✅ Session libérée dans Supabase");
+
+    } catch (err) {
+
+      console.error(
+        "Erreur changement de compte :",
+        err
+      );
+
+      alert(
+        "Impossible de contacter Supabase. " +
+        "Veuillez réessayer."
+      );
+
+      return;
+    }
+  }
+
+  // ==============================
+  // 2. DÉCONNEXION SUPABASE AUTH
+  // ==============================
+
+  const { error: signOutError } =
+    await supabaseClient.auth.signOut({
+      scope: "local"
+    });
+
+  if (signOutError) {
+    console.error(
+      "Erreur déconnexion Supabase :",
+      signOutError
+    );
+
+    alert("Impossible de terminer la déconnexion.");
+    return;
+  }
+
+  // ==============================
+  // 3. NETTOYAGE SESSION LOCALE
+  // ==============================
+
+  localStorage.removeItem("isLoggedIn");
+  localStorage.removeItem("activeSessionId");
+  localStorage.removeItem("userId");
+  localStorage.removeItem("username");
   localStorage.removeItem("userRole");
+  localStorage.removeItem("currentProfile");
   localStorage.removeItem("lastActivity");
+  localStorage.removeItem("lastBackgroundTime");
+
+  sessionStorage.clear();
+
+  // Ne pas supprimer IndexedDB :
+  // conserver les opérations non synchronisées.
+
+  // ==============================
+  // 4. REDIRECTION
+  // ==============================
 
   window.location.href = "login.html";
 }

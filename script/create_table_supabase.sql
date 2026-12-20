@@ -1053,3 +1053,62 @@ FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.end_user_session(UUID)
 TO authenticated;
+
+**************Update_session_activity**************
+CREATE OR REPLACE FUNCTION public.update_session_activity(
+    p_session_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_last_activity TIMESTAMPTZ;
+BEGIN
+
+    -- Vérifier l'authentification
+    IF auth.uid() IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    -- Récupérer la dernière activité
+    -- et verrouiller la ligne
+    SELECT session_last_activity
+    INTO v_last_activity
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND active = true
+      AND active_session_id = p_session_id
+    FOR UPDATE;
+
+    -- Session inexistante ou remplacée
+    IF NOT FOUND THEN
+        RETURN FALSE;
+    END IF;
+
+    -- Session expirée après 1 heure
+    IF v_last_activity IS NULL
+       OR v_last_activity <= NOW() - INTERVAL '1 hour'
+    THEN
+        RETURN FALSE;
+    END IF;
+
+    -- Actualiser l'activité
+    UPDATE public.profiles
+    SET session_last_activity = NOW()
+    WHERE id = auth.uid()
+      AND active_session_id = p_session_id;
+
+    RETURN TRUE;
+
+END;
+$$;
+
+-- Interdire l'exécution publique
+REVOKE ALL ON FUNCTION public.update_session_activity(UUID)
+FROM PUBLIC, anon;
+
+-- Autoriser les utilisateurs authentifiés
+GRANT EXECUTE ON FUNCTION public.update_session_activity(UUID)
+TO authenticated;

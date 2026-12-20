@@ -6,13 +6,89 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   initServiceWorker();
 
+  // ==============================
+  // 1. VÉRIFIER LE PROFIL
+  // ==============================
+
   const ok = await initCurrentUserContext();
 
   if (!ok) return;
 
-  initApp();
+  // ==============================
+  // 2. CONTRÔLER LA SESSION
+  // ==============================
 
-  window.addEventListener("online", handleOnlineSync);
+  const sessionValid = await checkActiveSession();
+
+  // En ligne, la session doit être validée
+  if (!sessionValid && navigator.onLine) {
+
+    console.warn(
+      "⛔ Initialisation bloquée : session non autorisée"
+    );
+
+    return;
+  }
+
+  // Hors ligne, conserver le fonctionnement existant
+  // sous réserve de l'authentification locale.
+
+  // ==============================
+  // 3. INITIALISER L'APPLICATION
+  // ==============================
+
+  await initApp();
+
+  // ==============================
+  // 4. CONTRÔLE AUTOMATIQUE
+  // ==============================
+
+  // Vérifier la session toutes les 15 secondes
+  setInterval(checkActiveSession, 15000);
+
+  // Synchroniser l'activité toutes les 30 secondes
+  setInterval(syncSessionActivity, 30000);
+
+  // ==============================
+  // 5. RETOUR INTERNET
+  // ==============================
+
+  window.addEventListener("online", async () => {
+
+    console.log("🌐 Connexion Internet rétablie");
+
+    // Vérifier la session avant toute synchronisation
+    const valid = await checkActiveSession();
+
+    if (!valid) {
+
+      console.warn(
+        "⛔ Synchronisation bloquée : session non autorisée"
+      );
+
+      return;
+    }
+
+    // Actualiser l'activité
+    const activityValid = await syncSessionActivity();
+
+    if (activityValid === false) {
+
+      console.warn(
+        "⛔ Synchronisation bloquée : activité non validée"
+      );
+
+      return;
+    }
+
+    // Synchroniser les données
+    await handleOnlineSync();
+
+  });
+
+  // ==============================
+  // 6. INTERFACE
+  // ==============================
 
   updateUserUI();
 
@@ -416,7 +492,7 @@ function startProductsRealtime() {
   return channel;
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+/*document.addEventListener("DOMContentLoaded", async () => {
 
   products = await loadProducts();
 
@@ -439,7 +515,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   startProductsRealtime();
 
-});
+});*/
 
 
 
@@ -449,12 +525,26 @@ function startAutoSyncProducts() {
 
     try {
 
-      const isAllowed = localStorage.getItem("isLoggedIn") === "true";
+      // Vérifier que l'utilisateur est connecté
+      const isAllowed =
+        localStorage.getItem("isLoggedIn") === "true";
 
-      if (!isAllowed) {
+      if (!isAllowed) return;
+
+      // Pas de synchronisation hors ligne
+      if (!navigator.onLine) return;
+
+      // Vérifier la session Supabase
+      const sessionValid = await checkActiveSession();
+
+      if (!sessionValid) {
+        console.warn(
+          "⛔ Synchronisation produits bloquée : session non autorisée"
+        );
         return;
       }
 
+      // Synchronisation autorisée
       await syncProducts();
 
     } catch (error) {
@@ -466,17 +556,65 @@ function startAutoSyncProducts() {
 
     }
 
-  }, 30000); // 30 secondes
-
+  }, 30000);
 }
 
 
-async function initApp() {
+/*async function initApp() {
   showSection("products");
   startAutoSyncProducts();
 
   // Init vente
   await initSales();
+
+}*/
+
+async function initApp() {
+
+  // ==============================
+  // 1. CHARGEMENT DES DONNÉES
+  // ==============================
+
+  products = await loadProducts();
+
+  stockMovements = await loadStockMovements();
+
+  saleReturns = await loadSaleReturns();
+
+  sales = await loadSales();
+
+  // Charger les mouvements de caisse
+  await loadCashMovements();
+
+  // ==============================
+  // 2. INITIALISATION INTERFACE
+  // ==============================
+
+  await showSection("products");
+
+  await refreshShopProducts();
+
+  renderLowStock();
+
+  updateCartBadge();
+
+  // ==============================
+  // 3. INITIALISATION VENTES
+  // ==============================
+
+  await initSales();
+
+  // ==============================
+  // 4. REALTIME
+  // ==============================
+
+  startProductsRealtime();
+
+  // ==============================
+  // 5. SYNCHRONISATION AUTOMATIQUE
+  // ==============================
+
+  startAutoSyncProducts();
 
 }
 
@@ -529,6 +667,7 @@ function initServiceWorker() {
 setInterval(checkSessionTimeout, 5000);
 
 const SESSION_Timeout = 60 * 60 * 1000;// 1 heure
+
 const WARNING_TIME =
   SESSION_Timeout - (5 * 60 * 1000);
 
@@ -582,28 +721,326 @@ function checkSessionTimeout() {
 }
 
 //FORCER LA DECONNEXION
+// ======================================
+// DÉCONNEXION AUTOMATIQUE POUR INACTIVITÉ
+// ======================================
+
+let forceLogoutInProgress = false;
+
 async function forceLogout() {
 
-  // Déconnexion Supabase
-  await supabaseClient.auth.signOut();
+  // Éviter plusieurs déconnexions simultanées
+  if (forceLogoutInProgress) return;
 
-  // Vider IndexedDB
-  await Promise.all(
-    db.tables.map(table =>
-      table.clear()
-    )
-  );
-  // Vider LocalStorage
-  localStorage.clear();
-  // Vider SessionStorage
-  sessionStorage.clear();
+  forceLogoutInProgress = true;
+
+  const sessionId =
+    localStorage.getItem("activeSessionId");
+
+  // ==============================
+  // 1. LIBÉRER LA SESSION SUPABASE
+  // ==============================
+
+  if (sessionId && navigator.onLine) {
+
+    try {
+
+      const { data, error } =
+        await supabaseClient.rpc(
+          "end_user_session",
+          {
+            p_session_id: sessionId
+          }
+        );
+
+      if (error) {
+        console.warn(
+          "Impossible de libérer la session :",
+          error
+        );
+      } else if (data === true) {
+
+        console.log(
+          "✅ Session expirée et libérée dans Supabase"
+        );
+
+      }
+
+    } catch (err) {
+
+      console.warn(
+        "⚠️ Libération de session impossible :",
+        err
+      );
+
+    }
+  }
+
+  // ==============================
+  // 2. DÉCONNEXION SUPABASE AUTH
+  // ==============================
+
+  try {
+
+    await supabaseClient.auth.signOut({
+      scope: "local"
+    });
+
+  } catch (err) {
+
+    console.warn(
+      "Erreur déconnexion Supabase :",
+      err
+    );
+
+  }
+
+  // ==============================
+  // 3. NETTOYAGE LOCAL
+  // ==============================
 
   localStorage.removeItem("isLoggedIn");
+  localStorage.removeItem("activeSessionId");
+  localStorage.removeItem("userId");
   localStorage.removeItem("username");
   localStorage.removeItem("userRole");
-  localStorage.removeItem("userId");
+  localStorage.removeItem("currentProfile");
+  localStorage.removeItem("lastActivity");
+
+  sessionStorage.clear();
+
+  // IMPORTANT :
+  // Ne pas vider IndexedDB.
+  // Les opérations hors ligne sont conservées.
+
+  // ==============================
+  // 4. REDIRECTION
+  // ==============================
 
   window.location.href = "login.html";
+}
+
+// ======================================
+// CONTRÔLE DES CONNEXIONS SIMULTANÉES
+// ======================================
+
+let sessionCheckInProgress = false;
+let sessionReplaced = false;
+
+async function checkActiveSession() {
+
+  // Session déjà invalidée
+  if (sessionReplaced || forceLogoutInProgress) {
+    return false;
+  }
+
+  // Hors ligne : vérification serveur impossible
+  if (!navigator.onLine) {
+    return false;
+  }
+
+  const localSessionId =
+    localStorage.getItem("activeSessionId");
+
+  const userId =
+    localStorage.getItem("userId");
+
+  if (!localSessionId || !userId) {
+    return false;
+  }
+
+  // Éviter plusieurs vérifications simultanées
+  if (sessionCheckInProgress) {
+    return false;
+  }
+
+  sessionCheckInProgress = true;
+
+  try {
+
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("active_session_id, session_last_activity")
+      .eq("id", userId)
+      .single();
+
+    if (error || !data) {
+
+      console.error(
+        "Erreur vérification session :",
+        error
+      );
+
+      return false;
+    }
+
+    // ==============================
+    // SESSION NON AUTORISÉE
+    // ==============================
+
+    if (data.active_session_id !== localSessionId) {
+
+      sessionReplaced = true;
+
+      console.warn(
+        "Session non autorisée"
+      );
+
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("activeSessionId");
+
+      await supabaseClient.auth.signOut({
+        scope: "local"
+      });
+
+      alert(
+        "🔒 SESSION TERMINÉE\n\n" +
+        "Votre session n'est plus autorisée.\n" +
+        "Veuillez vous reconnecter."
+      );
+
+      window.location.href = "login.html";
+
+      return false;
+    }
+
+    // ==============================
+    // VÉRIFIER L'EXPIRATION SERVEUR
+    // ==============================
+
+    const lastServerActivity =
+      Date.parse(data.session_last_activity);
+
+    if (
+      !Number.isFinite(lastServerActivity) ||
+      Date.now() - lastServerActivity >= SESSION_Timeout
+    ) {
+
+      console.warn(
+        "Session expirée côté serveur"
+      );
+
+      await forceLogout();
+
+      return false;
+    }
+
+    // ==============================
+    // SESSION AUTORISÉE
+    // ==============================
+
+    return true;
+
+  } catch (err) {
+
+    console.error(
+      "Erreur contrôle session :",
+      err
+    );
+
+    return false;
+
+  } finally {
+
+    sessionCheckInProgress = false;
+
+  }
+}
+
+// ======================================
+// SYNCHRONISATION ACTIVITÉ SESSION
+// ======================================
+
+let lastSessionSync = 0;
+let lastSyncedActivity = 0;
+let sessionActivitySyncInProgress = false;
+
+async function syncSessionActivity() {
+
+  // Pas de synchronisation hors ligne
+  if (!navigator.onLine) return;
+
+  // Éviter les appels simultanés
+  if (sessionActivitySyncInProgress) return;
+
+  if (localStorage.getItem("isLoggedIn") !== "true") {
+    return;
+  }
+
+  const sessionId =
+    localStorage.getItem("activeSessionId");
+
+  const lastActivity =
+    Number(localStorage.getItem("lastActivity"));
+
+  if (!sessionId || !lastActivity) return;
+
+  const now = Date.now();
+
+  // Ne pas prolonger une session inactive
+  if (now - lastActivity >= SESSION_Timeout) {
+    await forceLogout();
+    return;
+  }
+
+  // Aucune nouvelle activité depuis la dernière synchronisation
+  if (lastActivity <= lastSyncedActivity) return;
+
+  // Limiter les appels à une fois par minute
+  if (now - lastSessionSync < 60000) return;
+
+  sessionActivitySyncInProgress = true;
+
+  try {
+
+    const { data, error } = await supabaseClient.rpc(
+      "update_session_activity",
+      {
+        p_session_id: sessionId
+      }
+    );
+
+    if (error) {
+      console.error(
+        "Erreur synchronisation activité :",
+        error
+      );
+      return;
+    }
+
+    if (data === false) {
+      console.warn(
+        "Session expirée ou non autorisée"
+      );
+
+      // Ne pas appeler forceLogout ici :
+      // une session remplacée ne doit pas
+      // libérer la session d'un autre appareil.
+      await checkActiveSession();
+
+      return;
+    }
+
+    lastSessionSync = Date.now();
+    lastSyncedActivity = lastActivity;
+
+    console.log(
+      "✅ Activité session synchronisée"
+    );
+    return true;
+
+  } catch (err) {
+
+    console.error(
+      "Erreur syncSessionActivity :",
+      err
+    );
+
+  } finally {
+
+    sessionActivitySyncInProgress = false;
+
+  }
 }
 /************************************************************
  * 🎮 NAVIGATION
@@ -936,12 +1373,115 @@ function updateUserInfo() {
   }
 }
 
-function switchUser() {
+/*function switchUser() {
 
   if (!confirm("Voulez-vous changer de compte ?")) return;
 
   localStorage.removeItem("userRole");
   localStorage.removeItem("lastActivity");
+
+  window.location.href = "login";
+}*/
+/************************************************************
+ * FUNCTION : Changement utilisateur
+ ************************************************************/
+async function switchUser() {
+
+  if (!confirm("Voulez-vous changer de compte ?")) return;
+
+  // Récupérer la session actuelle
+  const sessionId =
+    localStorage.getItem("activeSessionId");
+
+  // ==============================
+  // 1. LIBÉRER LA SESSION SUPABASE
+  // ==============================
+
+  if (sessionId) {
+
+    try {
+
+      const { data, error } =
+        await supabaseClient.rpc(
+          "end_user_session",
+          {
+            p_session_id: sessionId
+          }
+        );
+
+      if (error || data !== true) {
+
+        console.error(
+          "Erreur libération session :",
+          error
+        );
+
+        alert(
+          "Impossible de libérer la session. " +
+          "Vérifiez votre connexion Internet."
+        );
+
+        return;
+      }
+
+      console.log("✅ Session libérée dans Supabase");
+
+    } catch (err) {
+
+      console.error(
+        "Erreur changement de compte :",
+        err
+      );
+
+      alert(
+        "Impossible de contacter Supabase. " +
+        "Veuillez réessayer."
+      );
+
+      return;
+    }
+  }
+
+  // ==============================
+  // 2. DÉCONNEXION SUPABASE AUTH
+  // ==============================
+
+  const { error: signOutError } =
+    await supabaseClient.auth.signOut({
+      scope: "local"
+    });
+
+  if (signOutError) {
+    console.error(
+      "Erreur déconnexion Supabase :",
+      signOutError
+    );
+
+    alert("Impossible de terminer la déconnexion.");
+    return;
+  }
+
+  // ==============================
+  // 3. NETTOYAGE SESSION LOCALE
+  // ==============================
+
+  localStorage.removeItem("isLoggedIn");
+  localStorage.removeItem("activeSessionId");
+  localStorage.removeItem("userId");
+  localStorage.removeItem("username");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("currentProfile");
+  localStorage.removeItem("lastActivity");
+  localStorage.removeItem("lastBackgroundTime");
+
+  sessionStorage.clear();
+
+  // Ne pas supprimer IndexedDB :
+  // conserver les opérations non synchronisées.
+
+  // ==============================
+  // 4. REDIRECTION
+  // ==============================
 
   window.location.href = "login";
 }
@@ -1016,7 +1556,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 });
 
-let syncInProgress = false;
+/*let syncInProgress = false;
 
 async function handleOnlineSync() {
 
@@ -1065,6 +1605,89 @@ async function handleOnlineSync() {
 
   }
 
+}*/
+// ======================================
+// SYNCHRONISATION AU RETOUR D'INTERNET
+// ======================================
+
+let syncInProgress = false;
+
+async function handleOnlineSync() {
+
+  // Éviter plusieurs synchronisations simultanées
+  if (syncInProgress) return;
+
+  // Ne rien synchroniser hors ligne
+  if (!navigator.onLine) return;
+
+  // Vérifier que l'utilisateur est connecté
+  if (localStorage.getItem("isLoggedIn") !== "true") {
+    return;
+  }
+
+  // Bloquer si une déconnexion est en cours
+  if (forceLogoutInProgress || sessionReplaced) {
+    return;
+  }
+
+  // ==============================
+  // 1. VÉRIFIER LA SESSION
+  // ==============================
+
+  const sessionValid = await checkActiveSession();
+
+  if (!sessionValid) {
+
+    console.warn(
+      "⛔ Synchronisation bloquée : session non autorisée"
+    );
+
+    return;
+  }
+
+  // ==============================
+  // 2. SYNCHRONISATION
+  // ==============================
+
+  syncInProgress = true;
+
+  try {
+
+    showToast("🌐 Synchronisation en cours...");
+
+    await syncProducts();
+
+    await syncStockMovements();
+
+    await syncSaleReturns();
+
+    await syncProfiles();
+
+    await syncSales();
+
+    // Mouvements de caisse
+    await syncCashMovements();
+
+    if (typeof syncShops === "function") {
+      await syncShops();
+    }
+
+    showToast("✅ Synchronisation terminée");
+
+  } catch (error) {
+
+    console.error(
+      "Erreur synchronisation :",
+      error
+    );
+
+    showToast("⚠️ Synchronisation incomplète");
+
+  } finally {
+
+    syncInProgress = false;
+
+  }
 }
 
 document.addEventListener(
@@ -1108,6 +1731,8 @@ document.addEventListener(
 
   }
 );
+
+
 
 
 
