@@ -1348,7 +1348,8 @@ async function renderSalesByDay() {
 
   const summary = {};
 
-  const saleReturns = await db.saleReturns.toArray() || [];
+  //const saleReturns = await db.saleReturns.toArray() || [];
+  const saleReturns = await getSalesReturn();
 
   sales.forEach(sale => {
 

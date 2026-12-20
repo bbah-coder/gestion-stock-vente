@@ -30,7 +30,8 @@ async function renderStatsTables() {
   }
 
   const sales = await getSales();
-  const saleReturns = await db.saleReturns.toArray() || [];
+  //const saleReturns = await db.saleReturns.toArray() || [];
+  const saleReturns = await getSalesReturn();
 
   const stats = computeStatsData(sales, saleReturns, context);
 

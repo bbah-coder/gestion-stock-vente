@@ -32,6 +32,14 @@ async function getSales() {
   }*/
 }
 
+async function getSalesReturn() {
+
+  saleReturns = await loadSaleReturns();
+
+  return saleReturns;
+
+}
+
 /**
  * =========================================================
  * SAUVEGARDE DES VENTES

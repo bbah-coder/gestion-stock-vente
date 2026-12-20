@@ -39,7 +39,8 @@ async function filterSalesByDate() {
   // ✅ DATA
   const daySales = getSalesByDate(selectedDate);
 
-  const allReturns = await db.saleReturns.toArray();
+  //const allReturns = await db.saleReturns.toArray();
+  const allReturns = await getSalesReturn();
 
   const dayReturns =
     allReturns.filter(
