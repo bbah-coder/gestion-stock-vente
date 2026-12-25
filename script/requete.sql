@@ -1,3 +1,17 @@
+ETtWEHP6PBxSmst3en5P2L/O0Ws6eFG8UGQ934dTrUo=
+
+
+$aes = [System.Security.Cryptography.Aes]::Create()
+try {
+    $aes.KeySize = 256
+    $aes.GenerateKey()
+    [Convert]::ToBase64String($aes.Key)
+}
+finally {
+    $aes.Dispose()
+}
+
+
 select
     name,
     category,

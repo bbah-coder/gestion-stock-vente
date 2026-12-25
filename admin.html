@@ -189,7 +189,9 @@
 
           <input id="newUsername" placeholder="Nom utilisateur">
 
-          <input id="newPassword" type="password" placeholder="Mot de passe">
+          <input id="newPassword" type="password"
+            placeholder="Mot de passe (12 caractères min., A-Z, a-z, 0-9, spécial)">
+          <small>12 caractères minimum avec majuscule, minuscule, chiffre et caractère spécial.</small>
 
           <select id="role">
             <option value="vendeur">Vendeur</option>
@@ -221,6 +223,7 @@
     <section id="usersSection" class="hidden">
       <div class="auth-box">
         <h3>👤 Utilisateurs</h3>
+        <div id="passwordResetRequests"></div>
         <div id="usersList"></div>
         <button onclick="hideUsers()" class="btn secondary">⬅ Retour</button>
       </div>

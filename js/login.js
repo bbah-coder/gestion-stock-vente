@@ -408,11 +408,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function resetPassword() {
   try {
+    const username = document.getElementById("resetUsername").value.trim();
     const phone = document.getElementById("resetPhone").value.trim();
     const formule = document.getElementById("resetFormule").value.trim();
     const amount = Number(document.getElementById("resetAmount").value);
     const newPassword = document.getElementById("newPassword").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
+
+    if (!username) {
+      showError("Veuillez renseigner le nom d'utilisateur du compte.");
+      return;
+    }
 
     if (!phone) {
       showError("Veuillez renseigner le téléphone du magasin.");
@@ -429,8 +435,14 @@ async function resetPassword() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      showError("Le mot de passe doit contenir au moins 6 caractères.");
+    if (
+      newPassword.length < 12 ||
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
+      showError("Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.");
       return;
     }
 
@@ -439,56 +451,14 @@ async function resetPassword() {
       return;
     }
 
-    // Recherche du magasin
-    const { data: shop, error: shopError } =
-      await supabaseClient
-        .from("shops")
-        .select("*")
-        .eq("phone", phone)
-        .single();
-
-    if (shopError || !shop) {
-      showError("Aucun magasin trouvé avec ce numéro.");
-      return;
-    }
-
-    // Vérification formule
-    if ((shop.subscription_plan || "").toLowerCase() !== formule.toLowerCase()) {
-      showError("La formule saisie ne correspond pas.");
-      return;
-    }
-
-    // Vérification montant
-    if (Number(shop.monthly_price || 0) !== amount) {
-      showError("Le montant saisi ne correspond pas.");
-      return;
-    }
-
-    // Recherche du profil admin
-    const { data: adminProfile, error: profileError } =
-      await supabaseClient
-        .from("profiles")
-        .select("*")
-        .eq("shop_id", shop.id)
-        .eq("role", "admin")
-        .single();
-
-    if (profileError || !adminProfile) {
-      showError("Aucun administrateur associé à ce magasin.");
-      return;
-    }
-    if (!adminProfile.active) {
-      showError("Le compte administrateur est désactivé.");
-      return;
-
-    }
-
-    // Appel Edge Function ou API de réinitialisation
     const { data, error } = await supabaseClient.functions.invoke(
-      "reset-password",
+      "password-reset-request",
       {
         body: {
-          userId: adminProfile.id,
+          username,
+          phone,
+          subscriptionPlan: formule,
+          monthlyPrice: amount,
           newPassword
         }
       }
@@ -498,8 +468,13 @@ async function resetPassword() {
       throw error;
     }
 
-    showToast("Mot de passe réinitialisé avec succès.", "success");
+    showToast(
+      data?.message ||
+      "Demande envoyée. Le compte est temporairement désactivé.",
+      "success"
+    );
 
+    document.getElementById("resetUsername").value = "";
     document.getElementById("resetPhone").value = "";
     document.getElementById("resetFormule").value = "";
     document.getElementById("resetAmount").value = "";

@@ -393,6 +393,14 @@ function hideRegister() {
   document.getElementById("formRegister").style.display = "none";
 }
 
+function isStrongAccountPassword(password) {
+  return password.length >= 12 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password);
+}
+
 
 /************************************************************
  * FUNCTION : Création user
@@ -448,6 +456,14 @@ async function createAccount() {
   // ✅ validations
   if (!username || !password) {
     showToast("⚠️ Remplir tous les champs");
+    return;
+  }
+
+  if (!isStrongAccountPassword(password)) {
+    showToast(
+      "❌ Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial."
+    );
+    passwordEl.focus();
     return;
   }
 
@@ -638,6 +654,7 @@ async function renderUsers() {
   const container = document.getElementById("usersList");
 
   container.innerHTML = "";
+  await renderPasswordResetRequests();
 
   // ✅ OFFLINE
   if (!navigator.onLine) {
@@ -717,6 +734,92 @@ async function renderUsers() {
 
 }
 
+async function renderPasswordResetRequests() {
+  const container =
+    document.getElementById("passwordResetRequests");
+
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  if (!isSuperAdmin()) {
+    return;
+  }
+
+  const { data: requests, error } = await supabaseClient
+    .from("password_reset_requests")
+    .select("id, user_id, username, status, requested_at")
+    .eq("status", "pending")
+    .order("requested_at", { ascending: false });
+
+  if (error) {
+    console.error(error);
+    container.innerHTML =
+      '<small style="color:#dc2626;">Impossible de charger les demandes.</small>';
+    return;
+  }
+
+  if (!requests?.length) {
+    container.innerHTML =
+      "<h4>🔑 Demandes d'initialisation</h4>" +
+      "<small>Aucune demande en attente.</small>";
+    return;
+  }
+
+  container.innerHTML =
+    "<h4>🔑 Demandes d'initialisation</h4>";
+
+  requests.forEach((request) => {
+    const div = document.createElement("div");
+    div.className = "user-item";
+
+    const requestedAt = request.requested_at
+      ? new Date(request.requested_at).toLocaleString()
+      : "";
+
+    const details = document.createElement("div");
+    const username = document.createElement("strong");
+    const date = document.createElement("small");
+    username.textContent = request.username;
+    date.textContent = `En attente depuis le ${requestedAt}`;
+    details.append(username, document.createElement("br"), date);
+
+    const actions = document.createElement("div");
+    actions.className = "user-actions";
+    const activateButton = document.createElement("button");
+    activateButton.className = "btn primary small";
+    activateButton.textContent = "Activer";
+    activateButton.onclick = () =>
+      activatePasswordResetUser(request.user_id);
+    actions.appendChild(activateButton);
+
+    div.append(details, actions);
+
+    container.appendChild(div);
+  });
+}
+
+async function activatePasswordResetUser(userId) {
+  const { error } =
+    await supabaseClient.functions.invoke(
+      "password-reset-activate",
+      {
+        body: {
+          userId
+        }
+      }
+    );
+
+  if (error) {
+    console.error(error);
+    showToast("❌ Erreur lors de l'activation");
+    return;
+  }
+
+  showToast("✅ Mot de passe appliqué et compte activé");
+  await renderUsers();
+}
+
 
 /************************************************************
  * FUNCTION : Activer/Desactiver un user
@@ -793,27 +896,47 @@ async function toggleUser(userId) {
 
   const newStatus = !profile.active;
 
-  let updateQuery = supabaseClient
-    .from("profiles")
-    .update({
-      active: newStatus
-    })
-    .eq("id", userId);
+  if (newStatus && isSuperAdmin()) {
+    const { error: activateError } =
+      await supabaseClient.functions.invoke(
+        "password-reset-activate",
+        {
+          body: {
+            userId
+          }
+        }
+      );
 
-  if (!isSuperAdmin()) {
-
-    updateQuery = updateQuery.eq(
-      "shop_id",
-      currentShop.id
-    );
-  }
-
-  const { error } = await updateQuery;
-
-  if (error) {
-    console.error(error);
-    showToast("❌ Erreur mise à jour");
+    if (activateError) {
+      console.error(activateError);
+      showToast("❌ Erreur lors de l'activation");
+      return;
+    }
+  } else if (newStatus) {
+    showToast("⚠️ Seul le super-administrateur peut activer un compte");
     return;
+  } else {
+    let updateQuery = supabaseClient
+      .from("profiles")
+      .update({
+        active: newStatus
+      })
+      .eq("id", userId);
+
+    if (!isSuperAdmin()) {
+      updateQuery = updateQuery.eq(
+        "shop_id",
+        currentShop.id
+      );
+    }
+
+    const { error } = await updateQuery;
+
+    if (error) {
+      console.error(error);
+      showToast("❌ Erreur mise à jour");
+      return;
+    }
   }
 
   let users = JSON.parse(localStorage.getItem("users") || "[]");

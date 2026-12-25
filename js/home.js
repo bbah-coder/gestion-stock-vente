@@ -10,6 +10,14 @@ function goRegister() {
   window.location.href = "register.html";
 }
 
+function isStrongAccountPassword(password) {
+  return password.length >= 12 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password);
+}
+
 async function registerAccount() {
   try {
     const username = document.getElementById("registerUsername").value.trim();
@@ -20,6 +28,13 @@ async function registerAccount() {
 
     if (!username || !password) {
       showToast("Veuillez renseigner tous les champs.");
+      return;
+    }
+
+    if (!isStrongAccountPassword(password)) {
+      showToast(
+        "Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial."
+      );
       return;
     }
 
