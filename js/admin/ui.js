@@ -748,7 +748,7 @@ async function renderPasswordResetRequests() {
 
   const { data: requests, error } = await supabaseClient
     .from("password_reset_requests")
-    .select("id, user_id, username, status, requested_at")
+    .select("id, user_id, shop_id, username, phone, status, requested_at")
     .eq("status", "pending")
     .order("requested_at", { ascending: false });
 
@@ -766,6 +766,26 @@ async function renderPasswordResetRequests() {
     return;
   }
 
+  const shopIds = [
+    ...new Set(requests.map((request) => request.shop_id).filter(Boolean))
+  ];
+  let shopsById = {};
+
+  if (shopIds.length) {
+    const { data: shops, error: shopsError } = await supabaseClient
+      .from("shops")
+      .select("id, name, phone")
+      .in("id", shopIds);
+
+    if (shopsError) {
+      console.error(shopsError);
+    } else {
+      shopsById = Object.fromEntries(
+        (shops || []).map((shop) => [shop.id, shop])
+      );
+    }
+  }
+
   container.innerHTML =
     "<h4>🔑 Demandes d'initialisation</h4>";
 
@@ -779,10 +799,16 @@ async function renderPasswordResetRequests() {
 
     const details = document.createElement("div");
     const username = document.createElement("strong");
+    const shop = shopsById[request.shop_id];
+    const shopName = shop?.name || "Magasin inconnu";
+    const shopPhone = shop?.phone || request.phone || "Téléphone inconnu";
     const date = document.createElement("small");
     username.textContent = request.username;
-    date.textContent = `En attente depuis le ${requestedAt}`;
+    date.textContent =
+      `En attente depuis le ${requestedAt}` +
+      `\n🏪 ${shopName} — 📞 ${shopPhone}`;
     details.append(username, document.createElement("br"), date);
+    date.style.whiteSpace = "pre-line";
 
     const actions = document.createElement("div");
     actions.className = "user-actions";
@@ -791,12 +817,42 @@ async function renderPasswordResetRequests() {
     activateButton.textContent = "Activer";
     activateButton.onclick = () =>
       activatePasswordResetUser(request.user_id);
-    actions.appendChild(activateButton);
+    const cancelButton = document.createElement("button");
+    cancelButton.className = "btn danger small";
+    cancelButton.textContent = "Annuler";
+    cancelButton.onclick = () =>
+      cancelPasswordResetRequest(request.id);
+    actions.append(activateButton, cancelButton);
 
     div.append(details, actions);
 
     container.appendChild(div);
   });
+}
+
+async function cancelPasswordResetRequest(requestId) {
+  if (!confirm("Annuler cette demande d'initialisation ?")) {
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("password_reset_requests")
+    .update({
+      status: "rejected",
+      reviewed_at: new Date().toISOString(),
+      reviewed_by: (await supabaseClient.auth.getUser()).data.user?.id
+    })
+    .eq("id", requestId)
+    .eq("status", "pending");
+
+  if (error) {
+    console.error(error);
+    showToast("❌ Impossible d'annuler la demande");
+    return;
+  }
+
+  showToast("✅ Demande annulée");
+  await renderUsers();
 }
 
 async function activatePasswordResetUser(userId) {
