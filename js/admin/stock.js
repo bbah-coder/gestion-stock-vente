@@ -292,7 +292,58 @@ function clearHistory() {
 /************************************************************
  * FUNCTION : Gestion des mouvement de stock (nouvelle version)
  ************************************************************/
-function openStockMovement(index) {
+async function getSalesForProduct(productId) {
+
+  const sales = await loadSales();
+
+  const salesById = new Map(
+    (sales || []).map(sale => [sale.id, sale])
+  );
+
+  let matchingSaleIds = new Set();
+
+  (sales || []).forEach(sale => {
+
+    const containsProduct = (sale.items || []).some(item =>
+      (item.productId || item.product_id) === productId
+    );
+
+    if (containsProduct) {
+      matchingSaleIds.add(sale.id);
+    }
+
+  });
+
+  try {
+
+    const saleItems = await db.saleItems
+      .where("product_id")
+      .equals(productId)
+      .toArray();
+
+    saleItems.forEach(saleItem => {
+
+      if (salesById.has(saleItem.sale_id)) {
+        matchingSaleIds.add(saleItem.sale_id);
+      }
+
+    });
+
+  } catch (error) {
+    console.warn("Impossible de lire les lignes de vente", error);
+  }
+
+  return [...matchingSaleIds]
+    .map(saleId => salesById.get(saleId))
+    .filter(Boolean)
+    .sort((a, b) =>
+      new Date(b.date || b.created_at || 0) -
+      new Date(a.date || a.created_at || 0)
+    );
+
+}
+
+async function openStockMovement(index) {
 
   currentMovementProductIndex = index;
 
@@ -358,6 +409,100 @@ function openStockMovement(index) {
   document.getElementById(
     "stockMovementModal"
   ).style.display = "flex";
+
+}
+
+async function prepareReturnFields() {
+
+  const product =
+    products[currentMovementProductIndex];
+
+  if (!product) {
+    return;
+  }
+
+  const returns =
+    await db.saleReturns.toArray() || [];
+
+  const returnedQuantity = returns
+    .filter(
+      returnRecord =>
+        returnRecord.product_id === product.id
+    )
+    .reduce(
+      (sum, returnRecord) =>
+        sum + Number(returnRecord.quantity || 0),
+      0
+    );
+
+  const availableToReturn = Math.max(
+    0,
+    Number(product.sold || 0) - returnedQuantity
+  );
+
+  if (availableToReturn <= 0) {
+
+    document.getElementById("movementReason").value = "achat";
+
+    document.getElementById("returnFields").style.display =
+      "none";
+
+    showToast("Aucun retour possible pour ce produit");
+    return;
+
+  }
+
+  document.getElementById("movementQuantity").max =
+    String(availableToReturn);
+
+  const invoiceInput =
+    document.getElementById("returnInvoiceNumber");
+  const saleIdInput =
+    document.getElementById("returnSaleId");
+
+  invoiceInput.value = "Recherche de la facture...";
+  saleIdInput.value = "";
+
+  const matchingSales =
+    await getSalesForProduct(product.id);
+  const suggestions =
+    document.getElementById("returnInvoiceSuggestions");
+
+  suggestions.innerHTML = "";
+
+  matchingSales.forEach(sale => {
+
+    if (!sale.invoiceNumber) {
+      return;
+    }
+
+    const option = document.createElement("option");
+    option.value = sale.invoiceNumber;
+    suggestions.appendChild(option);
+
+  });
+
+  const detectedSale = matchingSales[0] || null;
+
+  invoiceInput.value =
+    detectedSale?.invoiceNumber || "";
+
+  saleIdInput.value =
+    detectedSale?.id || "";
+
+  invoiceInput.oninput = () => {
+
+    const enteredInvoice =
+      invoiceInput.value.trim();
+    const selectedSale = matchingSales.find(
+      sale =>
+        sale.invoiceNumber === enteredInvoice
+    );
+
+    saleIdInput.value =
+      selectedSale?.id || "";
+
+  };
 
 }
 
@@ -490,12 +635,26 @@ async function saveStockMovement() {
     const profile = await getCurrentProfile();
 
     const currentShop = await getCurrentShop();
+    const invoiceNumber =
+      document
+        .getElementById("returnInvoiceNumber")
+        ?.value.trim() || "";
+
+    if (!invoiceNumber) {
+
+      showToast("Veuillez sélectionner ou saisir une facture");
+      return;
+
+    }
 
     const saleReturn = {
       id: crypto.randomUUID(),
       shop_id: currentShop.id,
       product_id: product.id,
       product_name: product.name,
+      sale_id:
+        document.getElementById("returnSaleId")?.value || null,
+      invoice_number: invoiceNumber,
       quantity,
       unit_price:
         quantity > 0

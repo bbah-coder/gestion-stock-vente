@@ -1166,7 +1166,7 @@ document.addEventListener(
 
     reasonSelect.addEventListener(
       "change",
-      function () {
+      async function () {
 
         document.getElementById(
           "returnFields"
@@ -1177,6 +1177,15 @@ document.addEventListener(
             ? "block"
 
             : "none";
+
+        if (
+          this.value === "retour" &&
+          typeof prepareReturnFields === "function"
+        ) {
+
+          await prepareReturnFields();
+
+        }
 
       }
     );

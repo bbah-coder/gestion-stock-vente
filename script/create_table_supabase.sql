@@ -863,6 +863,8 @@ create table if not exists public.sale_returns (
     shop_id uuid not null,
     product_id uuid not null,
     product_name text not null,
+    sale_id uuid,
+    invoice_number text,
     quantity integer not null default 1,
     unit_price numeric(12,2) not null default 0,
     total_amount numeric(12,2) not null default 0,
@@ -873,6 +875,12 @@ create table if not exists public.sale_returns (
     updated_at timestamptz default now()
 
 );
+alter table public.sale_returns
+add column if not exists sale_id uuid;
+
+alter table public.sale_returns
+add column if not exists invoice_number text;
+
 alter table public.sale_returns
 add column if not exists product_id uuid;
 

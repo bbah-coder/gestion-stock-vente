@@ -1458,7 +1458,8 @@ async function renderCashMovements() {
       amount: Number(r.total_amount || 0),
       payment_method: "",
       comment:
-        `Retour : ${r.product_name || "Produit inconnu"}`,
+        `Retour : ${r.product_name || "Produit inconnu"}` +
+        (r.invoice_number ? ` | Facture : ${r.invoice_number}` : ""),
       created_by: r.created_by || "Inconnu",
       created_at: r.created_at,
       source: "sale_return"

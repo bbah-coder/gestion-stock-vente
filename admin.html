@@ -672,6 +672,13 @@
           <!--Bloc à afficher si retour client-->
           <div id="returnFields" style="display:none;">
 
+            <label>Facture liée (détection automatique)</label>
+            <input type="text" id="returnInvoiceNumber"
+              list="returnInvoiceSuggestions"
+              placeholder="Sélectionner ou saisir une facture">
+            <datalist id="returnInvoiceSuggestions"></datalist>
+            <input type="hidden" id="returnSaleId">
+
             <label>Type de retour</label>
 
             <select id="returnType">
