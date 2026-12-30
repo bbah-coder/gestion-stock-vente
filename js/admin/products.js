@@ -5,6 +5,7 @@
 let products = [];
 let currentPromoIndex = null;
 let editIndex = null;
+let isSavingProduct = false;
 
 //--------------------------------------
 // ✅ INIT PRODUITS
@@ -143,217 +144,237 @@ function populateCategories() {
 //--------------------------------------------------------------------
 async function saveProduct() {
 
-  if (!navigator.onLine) {
-    showToast("📴 L'ajout d'une fiche produit nécessite une connexion Internet");
+  if (isSavingProduct) {
     return;
   }
 
-  const productId = crypto.randomUUID();
+  isSavingProduct = true;
+  const saveButton = document.getElementById("saveBtn");
+  const previousButtonText = saveButton.innerText;
+  saveButton.disabled = true;
+  saveButton.innerText = "Enregistrement...";
 
-  const shopId = await getCurrentShopId();
+  try {
 
-  const category = capitalizeWords(document.getElementById("category").value.trim());
-  const name = capitalizeWords(document.getElementById("name").value.trim());
-
-  const price = Number(document.getElementById("price").value);
-
-  const wholesalePrice = Number(document.getElementById("wholesalePrice").value) || 0;
-
-  const wholesaleMinQty = Number(document.getElementById("wholesaleMinQty").value) || 0;
-
-  const stock = parseInt(document.getElementById("stock").value);
-
-  if (!name || !price || isNaN(stock)) {
-    showToast("Remplir tous les champs");
-    return;
-  }
-
-  let image = null;
-
-  const file = document.getElementById("image").files[0];
-
-  // ✅ Lecture image si présente
-
-  if (file) {
-    image = await uploadProductImage(
-      file,
-      productId,
-      shopId
-    );
-  }
-
-  const normalizedName = name.toLowerCase().trim();
-
-  const existingIndex = products.findIndex(
-    p =>
-      p.name.toLowerCase().trim() === normalizedName
-      && p.shop_id === shopId
-  );
-
-  //--------------------------------------
-  // ✅ MODE MODIFICATION
-  //--------------------------------------
-  if (editIndex !== null) {
-
-    const existing = products[editIndex];
-
-    existing.name = name;
-    existing.price = price;
-    existing.stock = stock;
-    existing.category = category || "Autre";
-    existing.wholesalePrice = wholesalePrice;
-    existing.wholesaleMinQty = wholesaleMinQty;
-
-    if (image) {
-      existing.image = image;
+    if (!navigator.onLine) {
+      showToast("📴 L'ajout d'une fiche produit nécessite une connexion Internet");
+      return;
     }
 
-    const sold = existing.sold || 0;
+    const productId = crypto.randomUUID();
 
-    existing.initialStock = stock + sold;
+    const shopId = await getCurrentShopId();
 
-    await db.products.put(existing);
+    const category = capitalizeWords(document.getElementById("category").value.trim());
+    const name = capitalizeWords(document.getElementById("name").value.trim());
 
-    await updateProductSupabase(existing);
+    const price = Number(document.getElementById("price").value);
 
-    showToast("✅ Produit modifié");
+    const wholesalePrice = Number(document.getElementById("wholesalePrice").value) || 0;
 
-  }
+    const wholesaleMinQty = Number(document.getElementById("wholesaleMinQty").value) || 0;
 
-  //--------------------------------------
-  // ✅ MODE AJOUT
-  //--------------------------------------
-  else {
+    const stock = parseInt(document.getElementById("stock").value);
 
-    if (existingIndex !== -1) {
+    if (!name || !price || isNaN(stock)) {
+      showToast("Remplir tous les champs");
+      return;
+    }
 
-      const existingProduct =
-        products[existingIndex];
+    let image = null;
 
-      const confirmUpdate = confirm(
-        `⚠️ Produit "${existingProduct.name}" existe déjà\n\n` +
-        `Stock actuel : ${existingProduct.stock}\n` +
-        `Stock ajouté : ${stock}\n\n` +
-        `Voulez-vous continuer ?`
+    const file = document.getElementById("image").files[0];
+
+    // ✅ Lecture image si présente
+
+    if (file) {
+      image = await uploadProductImage(
+        file,
+        productId,
+        shopId
       );
+    }
 
-      if (!confirmUpdate) {
-        return;
-      }
+    const normalizedName = name.toLowerCase().trim();
 
-      if (
-        Number(existingProduct.price) !== Number(price)
-      ) {
+    const existingIndex = products.findIndex(
+      p =>
+        p.name.toLowerCase().trim() === normalizedName
+        && p.shop_id === shopId
+    );
 
-        const confirmPrice = confirm(
-          `⚠️ Prix différent détecté\n\n` +
-          `Ancien : ${existingProduct.price}\n` +
-          `Nouveau : ${price}\n\n` +
-          `Mettre à jour le prix ?`
-        );
+    //--------------------------------------
+    // ✅ MODE MODIFICATION
+    //--------------------------------------
+    if (editIndex !== null) {
 
-        if (confirmPrice) {
-          existingProduct.price = price;
-        }
-      }
+      const existing = products[editIndex];
 
-      existingProduct.stock += stock;
-      existingProduct.initialStock += stock;
+      existing.name = name;
+      existing.price = price;
+      existing.stock = stock;
+      existing.category = category || "Autre";
+      existing.wholesalePrice = wholesalePrice;
+      existing.wholesaleMinQty = wholesaleMinQty;
 
       if (image) {
-        existingProduct.image = image;
+        existing.image = image;
       }
 
-      await db.products.put(existingProduct);
+      const sold = existing.sold || 0;
 
-      await updateProductSupabase(existingProduct);
+      existing.initialStock = stock + sold;
 
-      showToast("✅ Stock mis à jour avec succès");
+      await db.products.put(existing);
 
-    } else {
+      await updateProductSupabase(existing);
 
-      // ✅ NOUVEAU PRODUIT
-      const newProduct = {
-        id: productId,
-        shop_id: shopId,
-        name,
-        price,
-        stock,
-        image,
-        category: category || "Autre",
-        wholesalePrice,
-        wholesaleMinQty,
-        barcode:
-          "PRD-" + Date.now().toString().slice(-6),
+      showToast("✅ Produit modifié");
 
-        initialStock: stock,
-        sold: 0,
+    }
 
-        createdAt: new Date().toISOString(),
-        createdBy:
-          localStorage.getItem("username"),
-        createdRole:
-          localStorage.getItem("userRole")
-      };
+    //--------------------------------------
+    // ✅ MODE AJOUT
+    //--------------------------------------
+    else {
 
-      await db.products.put(newProduct);
+      if (existingIndex !== -1) {
 
-      const initialMovement = {
-        id: crypto.randomUUID(),
-        shop_id: shopId,
-        product_id: newProduct.id,
+        const existingProduct =
+          products[existingIndex];
 
-        product: newProduct.name,
-        barcode: newProduct.barcode,
+        const confirmUpdate = confirm(
+          `⚠️ Produit "${existingProduct.name}" existe déjà\n\n` +
+          `Stock actuel : ${existingProduct.stock}\n` +
+          `Stock ajouté : ${stock}\n\n` +
+          `Voulez-vous continuer ?`
+        );
 
-        type: "entry",
-        reason: "initial_stock",
+        if (!confirmUpdate) {
+          return;
+        }
 
-        quantity: stock,
+        if (
+          Number(existingProduct.price) !== Number(price)
+        ) {
 
-        user: newProduct.createdBy,
-        role: newProduct.createdRole,
+          const confirmPrice = confirm(
+            `⚠️ Prix différent détecté\n\n` +
+            `Ancien : ${existingProduct.price}\n` +
+            `Nouveau : ${price}\n\n` +
+            `Mettre à jour le prix ?`
+          );
 
-        movement_date:
-          new Date().toISOString(),
+          if (confirmPrice) {
+            existingProduct.price = price;
+          }
+        }
 
-        date:
-          new Date().toLocaleString("fr-FR"),
+        existingProduct.stock += stock;
+        existingProduct.initialStock += stock;
 
-        comment: ""
-      };
+        if (image) {
+          existingProduct.image = image;
+        }
 
-      await db.stockMovements.put(initialMovement);
+        await db.products.put(existingProduct);
+
+        await updateProductSupabase(existingProduct);
+
+        showToast("✅ Stock mis à jour avec succès");
+
+      } else {
+
+        // ✅ NOUVEAU PRODUIT
+        const newProduct = {
+          id: productId,
+          shop_id: shopId,
+          name,
+          price,
+          stock,
+          image,
+          category: category || "Autre",
+          wholesalePrice,
+          wholesaleMinQty,
+          barcode:
+            "PRD-" + Date.now().toString().slice(-6),
+
+          initialStock: stock,
+          sold: 0,
+
+          createdAt: new Date().toISOString(),
+          createdBy:
+            localStorage.getItem("username"),
+          createdRole:
+            localStorage.getItem("userRole")
+        };
+
+        await db.products.put(newProduct);
+
+        const initialMovement = {
+          id: crypto.randomUUID(),
+          shop_id: shopId,
+          product_id: newProduct.id,
+
+          product: newProduct.name,
+          barcode: newProduct.barcode,
+
+          type: "entry",
+          reason: "initial_stock",
+
+          quantity: stock,
+
+          user: newProduct.createdBy,
+          role: newProduct.createdRole,
+
+          movement_date:
+            new Date().toISOString(),
+
+          date:
+            new Date().toLocaleString("fr-FR"),
+
+          comment: ""
+        };
+
+        await db.stockMovements.put(initialMovement);
 
 
-      await saveProductToSupabase(newProduct);
+        await saveProductToSupabase(newProduct);
 
-      await saveStockMovementSupabase(initialMovement);
+        await saveStockMovementSupabase(initialMovement);
 
-      showToast("✅ Produit ajouté avec succès");
+        showToast("✅ Produit ajouté avec succès");
+      }
+    }
+
+    //--------------------------------------
+    // ✅ RAFRAICHISSEMENT
+    //--------------------------------------
+    render();
+
+    //--------------------------------------
+    // ✅ RESET FORMULAIRE
+    //--------------------------------------
+    clearForm();
+
+    editIndex = null;
+
+    saveButton.innerText = "Enregistrer";
+
+    document.getElementById("formSection").style.border = "none";
+
+    document.getElementById("tableCard")
+      ?.scrollIntoView({
+        behavior: "smooth"
+      });
+  } finally {
+    isSavingProduct = false;
+    saveButton.disabled = false;
+
+    if (saveButton.innerText === "Enregistrement...") {
+      saveButton.innerText = previousButtonText;
     }
   }
-
-  //--------------------------------------
-  // ✅ RAFRAICHISSEMENT
-  //--------------------------------------
-  render();
-
-  //--------------------------------------
-  // ✅ RESET FORMULAIRE
-  //--------------------------------------
-  clearForm();
-
-  editIndex = null;
-
-  document.getElementById("saveBtn").innerText = "Enregistrer";
-
-  document.getElementById("formSection").style.border = "none";
-
-  document.getElementById("tableCard")
-    ?.scrollIntoView({
-      behavior: "smooth"
-    });
 }
 
 //--------------------------------------------------------------------
