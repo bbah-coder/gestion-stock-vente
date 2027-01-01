@@ -243,30 +243,32 @@ function computeStatsData(sales, saleReturns, context) {
 
    });
 
-   // injetion retour client 
-   (saleReturns || [])
+   const refundsInScope =
+      (saleReturns || [])
+         .filter(retour => {
 
-      .filter(retour => {
+            if (retour.return_type !== "refund")
+               return false;
 
-         if (retour.return_type !== "refund")
-            return false;
+            const d = new Date(retour.created_at);
 
-         const d = new Date(retour.created_at);
+            const monthKey =
+               d.toISOString().slice(0, 7);
 
-         const monthKey =
-            d.toISOString().slice(0, 7);
+            const yearKey = d.getFullYear().toString();
 
-         const yearKey = d.getFullYear().toString();
+            return (
+               (isMonth &&
+                  monthKey === monthValue)
+               ||
+               (isYear &&
+                  yearKey === yearValue)
+            );
 
-         return (
-            (isMonth &&
-               monthKey === monthValue)
-            ||
-            (isYear &&
-               yearKey === yearValue)
-         );
+         });
 
-      })
+   // Injection des retours remboursés dans la période sélectionnée.
+   refundsInScope
 
       .forEach(retour => {
 
@@ -295,12 +297,7 @@ function computeStatsData(sales, saleReturns, context) {
 
       });
 
-   (saleReturns || [])
-
-      .filter(
-         r => r.return_type === "refund"
-      )
-
+   refundsInScope
       .forEach(retour => {
 
          const product =
@@ -330,18 +327,14 @@ function computeStatsData(sales, saleReturns, context) {
       ========================================================= */
    // calcul retours client avec rembourssement
    const totalRefunds =
-      (saleReturns || [])
-         .filter(
-            r => r.return_type === "refund"
-         )
-         .reduce(
-            (sum, r) =>
-               sum +
-               Number(
-                  r.total_amount || 0
-               ),
-            0
-         );
+      refundsInScope.reduce(
+         (sum, r) =>
+            sum +
+            Number(
+               r.total_amount || 0
+            ),
+         0
+      );
 
    const caNet = totalBrut - totalRemise - totalRefunds;
 
