@@ -36,9 +36,7 @@ function ExportProduitPDF(){
   const todayStr = currentDate.toDateString();
 
   function formatPrice(val){
-    return Math.round(Number(val || 0))
-      .toString()
-      .replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " GNF";
+    return formatGnfCurrency(val);
   }
 
   function getColor(percent){

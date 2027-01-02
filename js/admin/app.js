@@ -816,6 +816,7 @@ function showSettings() {
 
   // ✅ reset header
   document.getElementById("archivedHeader").style.display = "none";
+  resetCurrencyRateInputs();
 
 }
 

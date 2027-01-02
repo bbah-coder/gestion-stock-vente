@@ -3,8 +3,8 @@
  ************************************************************/
 /*VARIABLES AFFICHAGE */
 
-let showAllCredits = false;
-const creditPerPage = 4;
+const creditPerPage = 5;
+let visibleCreditCount = creditPerPage;
 
 
 let showAllHistory = false;
@@ -229,7 +229,7 @@ function renderCartMobile() {
 
     container.innerHTML = "<p style='text-align:center'>Panier vide 🛒<br>Retour aux produits...</p>";
 
-    document.getElementById("total").innerHTML = "0 GNF";
+    document.getElementById("total").innerText = formatGnfCurrency(0);
 
     updateFloatingCart();
 
@@ -272,11 +272,11 @@ function renderCartMobile() {
           <div class="cart-name">${item.name}</div>
 
           <!--<div class="cart-price">
-            ${formatPrice(item.price)} GNF
+            ${formatGnfCurrency(item.price)}
           </div> -->
 
           <div class="cart-price">
-               ${formatPrice(item.price)} GNF
+               ${formatGnfCurrency(item.price)}
           </div>
 
          ${item.isWholesale
@@ -315,7 +315,7 @@ function renderCartMobile() {
 
           <!-- TOTAL -->
          <!-- <div class="cart-total">
-            ${formatPrice(net)} GNF
+            ${formatGnfCurrency(net)}
           </div> -->
         </div>
 
@@ -349,15 +349,15 @@ function renderCartMobile() {
     const remaining = Math.max(0, totalNet - paid);
 
     totalEl.innerHTML = `
-      <div><strong>💰 Total :</strong> ${formatPrice(totalNet)} GNF</div>
-      <div style="color:#2ecc71;"><strong>✅ Payé :</strong> ${formatPrice(paid)} GNF</div>
-      <div style="color:#e74c3c;"><strong>📋 Restant :</strong> ${formatPrice(remaining)} GNF</div>
+      <div><strong>💰 Total :</strong> ${formatPaymentSummary(totalNet)}</div>
+      <div style="color:#2ecc71;"><strong>✅ Payé :</strong> ${formatPaymentSummary(paid)}</div>
+      <div style="color:#e74c3c;"><strong>📋 Restant :</strong> ${formatPaymentSummary(remaining)}</div>
     `;
 
   } else {
 
     totalEl.innerHTML = `
-      <div><strong>💰 Total :</strong> ${formatPrice(total)} GNF</div>
+      <div><strong>💰 Total :</strong> ${formatPaymentSummary(total)}</div>
     `;
   }
 
@@ -429,7 +429,7 @@ function updateTotalOnly() {
   const totalEl = document.getElementById("total");
 
   totalEl.innerHTML = `
-    <div><strong>💰 Total :</strong> ${formatPrice(total)} GNF</div>
+    <div><strong>💰 Total :</strong> ${formatPaymentSummary(total)}</div>
   `;
 }
 
@@ -563,6 +563,8 @@ function renderSalesMobile() {
         <span>${formatDateFR(sale.date)}</span>
       </div>
 
+      <div class="sale-invoice"></div>
+
       <div class="sale-items">
         ${sale.items.map(item => {
 
@@ -575,11 +577,11 @@ function renderSalesMobile() {
 
               <div class="row-line">
                 <span><strong>${item.name}</strong> x${qty}</span>
-                <span>${formatPrice(total)} GNF</span>
+                <span>${formatGnfCurrency(total)}</span>
               </div>
 
               <div class="sale-subline">
-                ${qty} × ${formatPrice(unit)} GNF
+                ${qty} × ${formatGnfCurrency(unit)}
               </div>
 
             </div>
@@ -591,28 +593,28 @@ function renderSalesMobile() {
 
         <div class="row-line">
           <span>💰 Brut</span>
-          <span>${formatPrice(totalBrut)} GNF</span>
+          <span>${formatGnfCurrency(totalBrut)}</span>
         </div>
 
         <div class="row-line remise">
           <span>💸 Remise</span>
-          <span>- ${formatPrice(totalRemise)} GNF</span>
+          <span>- ${formatGnfCurrency(totalRemise)}</span>
         </div>
 
         <div class="row-line total">
           <span>📊 Net</span>
-          <strong>${formatPrice(totalNet)} GNF</strong>
+          <strong>${formatGnfCurrency(totalNet)}</strong>
         </div>
 
         <div class="row-line success">
           <span>✅ Encaissé</span>
-          <span>${formatPrice(totalPaid)} GNF</span>
+          <span>${formatGnfCurrency(totalPaid)}</span>
         </div>
 
         ${remaining > 0 ? `
           <div class="row-line danger">
             <span>🔴 Crédit</span>
-            <span>${formatPrice(remaining)} GNF</span>
+            <span>${formatGnfCurrency(remaining)}</span>
           </div>
         ` : ""}
 
@@ -631,6 +633,9 @@ function renderSalesMobile() {
       
       </div>
     `;
+
+      card.querySelector(".sale-invoice").textContent =
+        `N° Facture : ${sale.invoiceNumber || "Non renseigné"}`;
 
       container.appendChild(card);
     });
@@ -698,11 +703,11 @@ function renderLowStockMobile() {
     <div class="low-card-price">
       ${promo > 0
           ? `
-            <span class="price-old">${formatPrice(price)} GNF</span>
-            <span class="price-new">${formatPrice(finalPrice)} GNF</span>
+            <span class="price-old">${formatGnfCurrency(price)}</span>
+            <span class="price-new">${formatGnfCurrency(finalPrice)}</span>
             <span class="promo-badge">(-${promo}%)</span>
           `
-          : `<span class="normal">${formatPrice(price)} GNF</span>`
+          : `<span class="normal">${formatGnfCurrency(price)}</span>`
         }
     </div>
 
@@ -782,7 +787,11 @@ function renderCreditMobile(credits, totalCredit) {
 
   if (credits.length === 0) {
     container.innerHTML = `<p class="empty">✅ Aucun crédit</p>`;
-    totalDiv.innerText = "💰 Encours total : 0 GNF";
+    totalDiv.innerText = `💰 Encours total : ${formatGnfCurrency(0)}`;
+    const btn = document.getElementById("creditLoadMore");
+    if (btn?.parentElement) {
+      btn.parentElement.style.display = "none";
+    }
     return;
   }
 
@@ -813,9 +822,8 @@ function renderCreditMobile(credits, totalCredit) {
   });
 
   // ✅ PAGINATION
-  let visibleCredits = showAllCredits
-    ? sortedCredits
-    : sortedCredits.slice(0, creditPerPage);
+  const visibleCredits =
+    sortedCredits.slice(0, visibleCreditCount);
 
   /*==========================
   GROUPER PAR STATUT METIER
@@ -923,11 +931,11 @@ function renderCreditMobile(credits, totalCredit) {
       ${c.remaining <= 0
             ? `
         <strong style="text-decoration: line-through; color:#999;">
-          💰 ${formatPrice(c.total)} GNF
+          💰 ${formatGnfCurrency(c.total)}
         </strong>
         <div style="color:#2ecc71; font-size:12px;">✅ Payé</div>
       `
-            : `<strong>💰 ${formatPrice(c.remaining)} GNF</strong>`
+            : `<strong>💰 ${formatGnfCurrency(c.remaining)}</strong>`
           }
  </div>
       <div>📅 Échéance : ${c.dueDate ? formatDateFR(c.dueDate) : "-"}</div>
@@ -948,18 +956,18 @@ function renderCreditMobile(credits, totalCredit) {
       });
     });
   const btn = document.getElementById("creditLoadMore");
+  const remaining = sortedCredits.length - visibleCredits.length;
 
   if (btn) {
-    // ✅ TOUJOURS AFFICHER
-    btn.style.display = "block";
-
-    // ✅ texte dynamique
-    btn.textContent = showAllCredits
-      ? "🔙 Retour"
-      : "Afficher plus";
+    if (btn.parentElement) {
+      btn.parentElement.style.display = remaining > 0 ? "flex" : "none";
+    } else {
+      btn.style.display = remaining > 0 ? "block" : "none";
+    }
+    btn.textContent = `Afficher plus (${remaining} restants)`;
   }
 
-  totalDiv.innerText = `💰 Encours total : ${formatPrice(computedTotal)} GNF`;
+  totalDiv.innerText = `💰 Encours total : ${formatGnfCurrency(computedTotal)}`;
 }
 
 
@@ -1032,26 +1040,26 @@ function renderHistoryMobile(data) {
         </div>
 
         <div class="history-main">
-          <div class="ca-net">${formatPrice(day.caNet)} GNF</div>
+          <div class="ca-net">${formatGnfCurrency(day.caNet)}</div>
           <div class="label">encaissé ✅</div>
         </div>
 
         ${day.credit > 0 ? `
           <div class="history-credit">
-            🟠 ${formatPrice(day.credit)} GNF crédit
+            🟠 ${formatGnfCurrency(day.credit)} crédit
           </div>
         ` : ""}
 
         <div class="history-details">
-          <div>Brut : ${formatPrice(day.caBrut)} GNF</div>
+          <div>Brut : ${formatGnfCurrency(day.caBrut)}</div>
           ${day.remise > 0 ? `
           <div style="color:red;">
-            Remise : ${day.remise > 0 ? "- " + formatPrice(day.remise) : "-"} GNF
+            Remise : ${day.remise > 0 ? "- " + formatGnfCurrency(day.remise) : "-"}
           </div>
            ` : ""}
           ${day.retours > 0 ? `
           <div style="color:red;">
-            Retours : ${day.retours > 0 ? "- " + formatPrice(day.retours) : "-"} GNF
+            Retours : ${day.retours > 0 ? "- " + formatGnfCurrency(day.retours) : "-"}
           </div>
            ` : ""}
 
@@ -1086,12 +1094,11 @@ const btn = document.getElementById("creditLoadMore");
 if (btn) {
   btn.onclick = () => {
 
-    showAllCredits = !showAllCredits;
+    visibleCreditCount += creditPerPage;
 
     // ✅ IMPORTANT → rappeler le DASHBOARD
     renderCreditDashboard();
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 }
 /* CLICK BOUTON AFFICHER PLUS Histo vente*/

@@ -15,13 +15,7 @@ function exportCreditPDF(index) {
   const doc = new jsPDF();
 
   let y = 10;
-
-  // ✅ FORMAT PRIX
-  function formatPricePDF(value) {
-    return Number(value || 0)
-      .toFixed(0)
-      .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  }
+  const formatGnfPDF = amount => formatCurrency(amount, "GNF");
 
   // ✅ CALCULS PROPRES
   const totalBrut = items.reduce((sum, item) => {
@@ -145,23 +139,23 @@ function exportCreditPDF(index) {
   doc.setFont("helvetica", "bold");
 
   doc.setTextColor(0, 0, 0);
-  doc.text(`Total brut : ${formatPricePDF(totalBrut)} GNF`, 10, y); y += 6;
+  doc.text(`Total brut : ${formatGnfPDF(totalBrut)}`, 10, y); y += 6;
 
   doc.setTextColor(200, 0, 0);
   doc.text(totalRemise > 0
-    ? `Remise : -${formatPricePDF(totalRemise)} GNF`
+    ? `Remise : -${formatGnfPDF(totalRemise)}`
     : `Remise : `,
     10,
     y); y += 6;
 
   doc.setTextColor(0, 0, 0);
-  doc.text(`Total net : ${formatPricePDF(totalNet)} GNF`, 10, y); y += 6;
+  doc.text(`Total net : ${formatGnfPDF(totalNet)}`, 10, y); y += 6;
 
   doc.setTextColor(0, 128, 0);
-  doc.text(`Montant payé : ${formatPricePDF(totalPaid)} GNF`, 10, y); y += 6;
+  doc.text(`Montant payé : ${formatGnfPDF(totalPaid)}`, 10, y); y += 6;
 
   doc.setTextColor(255, 140, 0);
-  doc.text(`Montant restant : ${formatPricePDF(remaining)} GNF`, 10, y);
+  doc.text(`Montant restant : ${formatGnfPDF(remaining)}`, 10, y);
 
   doc.setTextColor(0, 0, 0); // reset couleur
 
@@ -176,7 +170,7 @@ function exportCreditPDF(index) {
 
   doc.autoTable({
     startY: y,
-    head: [["Produit", "Qté", "Prix", "Remise", "Total"]],
+    head: [["Produit", "Qté", "Prix (GNF)", "Remise (GNF)", "Total (GNF)"]],
     body: items.map(item => {
 
       const brut = item.price * item.quantity;
@@ -186,20 +180,24 @@ function exportCreditPDF(index) {
       return [
         item.name,
         item.quantity,
-        formatPricePDF(item.price) + " GNF",
+        formatPricePDF(item.price),
         remise > 0
-          ? "- " + formatPricePDF(remise) + " GNF"
+          ? "- " + formatPricePDF(remise)
           : "",
-        formatPricePDF(net) + " GNF"
+        formatPricePDF(net)
       ];
     }),
     theme: "grid",
-    styles: { fontSize: 10 },
+    tableWidth: 190,
+    margin: { left: 10, right: 10 },
+    styles: { fontSize: 9, cellPadding: 2, overflow: "linebreak" },
     headStyles: { fillColor: [44, 62, 80] },
     columnStyles: {
-      2: { halign: "right" },
-      3: { halign: "right" },
-      4: { halign: "right" }
+      0: { cellWidth: 68 },
+      1: { cellWidth: 12, halign: "center" },
+      2: { cellWidth: 35, halign: "right" },
+      3: { cellWidth: 35, halign: "right" },
+      4: { cellWidth: 40, halign: "right" }
     }
   });
 
@@ -226,13 +224,13 @@ function exportCreditPDF(index) {
               : p.paymentMethod === "check"
                 ? "Chèque"
                 : "-",
-          formatPricePDF(p.amount) + " GNF"
+          formatRecordedPaymentPDF(p)
         ])
         : [["Aucun paiement", "-", "-"]],
       foot: [[
         "",
         "TOTAL PAYÉ",
-        formatPricePDF(totalPaid) + " GNF"
+        formatGnfPDF(totalPaid)
       ]],
 
       theme: "grid",
@@ -304,7 +302,7 @@ function exportCreditPDF(index) {
       doc.setFont("helvetica", "bold");
 
       doc.text(
-        `Montant : ${formatPricePDF(p.amount)} GNF`,
+        `Montant : ${formatRecordedPaymentPDF(p)}`,
         120,
         y + 14
       );
@@ -369,11 +367,7 @@ function exportGlobalCreditPDF() {
 
   let y = 10;
 
-  function formatPricePDF(value) {
-    return Number(value || 0)
-      .toFixed(0)
-      .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  }
+  const formatGnfPDF = amount => formatCurrency(amount, "GNF");
 
   const today = new Date().toISOString().split("T")[0];
 
@@ -450,8 +444,8 @@ function exportGlobalCreditPDF() {
   });
 
   // ✅ KPI
-  doc.text(`Total encaissé : ${formatPricePDF(totalEncaisse)} GNF`, 10, y); y += 6;
-  doc.text(`Encours total : ${formatPricePDF(totalEncours)} GNF`, 10, y); y += 6;
+  doc.text(`Total encaissé : ${formatGnfPDF(totalEncaisse)}`, 10, y); y += 6;
+  doc.text(`Encours total : ${formatGnfPDF(totalEncours)}`, 10, y); y += 6;
   doc.text(`Nombre de clients : ${rows.length}`, 10, y);
 
   y += 10;
@@ -459,7 +453,15 @@ function exportGlobalCreditPDF() {
   // ✅ TABLE GLOBAL
   doc.autoTable({
     startY: y,
-    head: [["Facture", "Client", "Brut", "Remise", "Net", "Payé", "Restant"]],
+    head: [[
+      "Facture",
+      "Client",
+      "Brut (GNF)",
+      "Remise (GNF)",
+      "Net (GNF)",
+      "Payé (GNF)",
+      "Restant (GNF)"
+    ]],
     body: rows,
     theme: "grid",
     styles: { fontSize: 9 },
@@ -554,11 +556,11 @@ function exportGlobalCreditPDF() {
     y += 10;
     // ✅ FINANCE
     doc.setTextColor(0, 0, 0);
-    doc.text(`Total brut : ${formatPricePDF(totalBrut)} GNF`, 10, y); y += 5;
+    doc.text(`Total brut : ${formatGnfPDF(totalBrut)}`, 10, y); y += 5;
 
     if (totalRemise > 0) {
       doc.setTextColor(200, 0, 0);
-      doc.text(`Remise : -${formatPricePDF(totalRemise)} GNF`, 10, y);
+      doc.text(`Remise : -${formatGnfPDF(totalRemise)}`, 10, y);
     } else {
       doc.setTextColor(120, 120, 120);
       doc.text(`Remise : `, 10, y);
@@ -566,13 +568,13 @@ function exportGlobalCreditPDF() {
     y += 5;
 
     doc.setTextColor(0, 0, 0);
-    doc.text(`Total net : ${formatPricePDF(totalNet)} GNF`, 10, y); y += 5;
+    doc.text(`Total net : ${formatGnfPDF(totalNet)}`, 10, y); y += 5;
 
     doc.setTextColor(0, 128, 0);
-    doc.text(`Payé : ${formatPricePDF(totalPaid)} GNF`, 10, y); y += 5;
+    doc.text(`Payé : ${formatGnfPDF(totalPaid)}`, 10, y); y += 5;
 
     doc.setTextColor(255, 140, 0);
-    doc.text(`Restant : ${formatPricePDF(remaining)} GNF`, 10, y);
+    doc.text(`Restant : ${formatGnfPDF(remaining)}`, 10, y);
 
     doc.setTextColor(0, 0, 0);
 
@@ -585,7 +587,7 @@ function exportGlobalCreditPDF() {
 
     doc.autoTable({
       startY: y,
-      head: [["Produit", "Qté", "Prix", "Remise", "Total"]],
+      head: [["Produit", "Qté", "Prix (GNF)", "Remise (GNF)", "Total (GNF)"]],
       body: sale.items.map(item => {
 
         const brut = item.price * item.quantity;
@@ -595,9 +597,9 @@ function exportGlobalCreditPDF() {
         return [
           item.name,
           item.quantity,
-          formatPricePDF(item.price) + " GNF",
-          remise > 0 ? "-" + formatPricePDF(remise) + " GNF" : "",
-          formatPricePDF(net) + " GNF"
+          formatPricePDF(item.price),
+          remise > 0 ? "-" + formatPricePDF(remise) : "",
+          formatPricePDF(net)
         ];
       }),
       styles: { fontSize: 9 },
@@ -638,7 +640,7 @@ function exportGlobalCreditPDF() {
                 ? "Chèque"
                 : "-",
 
-          formatPricePDF(p.amount) + " GNF"
+          formatRecordedPaymentPDF(p)
 
         ])
 
@@ -677,7 +679,7 @@ function exportGlobalCreditPDF() {
     doc.setFontSize(11);
 
     doc.text(
-      `Total payé : ${formatPricePDF(totalPaidLocal)} GNF`,
+      `Total payé : ${formatGnfPDF(totalPaidLocal)}`,
       190,
       y,
       {
@@ -747,7 +749,7 @@ function exportGlobalCreditPDF() {
         );
 
         doc.text(
-          `Montant : ${formatPricePDF(p.amount)} GNF`,
+          `Montant : ${formatRecordedPaymentPDF(p)}`,
           120,
           y + 14
         );

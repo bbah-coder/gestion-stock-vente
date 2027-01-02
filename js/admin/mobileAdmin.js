@@ -173,16 +173,16 @@ async function renderCards(productsList) {
        ${promo > 0
         ? `
         <span class="price-old">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
 
         <span class="price-new">
-          ${formatPrice(finalDetailPrice)} GNF
+          ${formatGnfCurrency(finalDetailPrice)}
         </span>
       `
         : `
         <span class="price-new">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
       `
       }
@@ -193,7 +193,7 @@ async function renderCards(productsList) {
       <div class="price-wholesale">
         📦 Gros :
         <span class="price-gros">
-          ${formatPrice(wholesalePrice)} GNF
+          ${formatGnfCurrency(wholesalePrice)}
         </span>
         <div class="price-threshold">
          📦 Dès ${p.wholesaleMinQty || 0} unités
@@ -339,16 +339,16 @@ function renderInactiveCards(listData) {
        ${promo > 0
         ? `
         <span class="price-old">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
 
         <span class="price-new">
-          ${formatPrice(finalDetailPrice)} GNF
+          ${formatGnfCurrency(finalDetailPrice)}
         </span>
       `
         : `
         <span class="price-new">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
       `
       }
@@ -361,7 +361,7 @@ function renderInactiveCards(listData) {
         📦 Gros :
 
         <span class="price-gros">
-          ${formatPrice(wholesalePrice)} GNF
+          ${formatGnfCurrency(wholesalePrice)}
         </span>
 
       </div>
@@ -511,16 +511,16 @@ function renderArchivedCards(listData) {
        ${promo > 0
         ? `
         <span class="price-old">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
 
         <span class="price-new">
-          ${formatPrice(finalDetailPrice)} GNF
+          ${formatGnfCurrency(finalDetailPrice)}
         </span>
       `
         : `
         <span class="price-new">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
       `
       }
@@ -533,7 +533,7 @@ function renderArchivedCards(listData) {
         📦 Gros :
 
         <span class="price-gros">
-          ${formatPrice(wholesalePrice)} GNF
+          ${formatGnfCurrency(wholesalePrice)}
         </span>
 
       </div>

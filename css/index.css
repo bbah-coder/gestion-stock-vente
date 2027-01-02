@@ -1566,6 +1566,13 @@ td:first-child {
   font-weight: 600;
 }
 
+.cash-modal-content > form > small {
+  display: block;
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 12px;
+}
+
 .cash-modal-content input,
 .cash-modal-content select,
 .cash-modal-content textarea {
@@ -1730,4 +1737,24 @@ td:first-child {
     margin-top: 18px;
   }
 
+}
+.payment-currency {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.payment-currency select,
+#creditPaymentCurrency {
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+}
+
+#paymentCurrencyHint,
+#creditPaymentRateHint {
+  color: #64748b;
 }

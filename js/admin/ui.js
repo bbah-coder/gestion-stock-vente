@@ -1429,6 +1429,98 @@ function getCurrentShop() {
   return storeInfo ? JSON.parse(storeInfo) : null;
 }
 
+function resetCurrencyRateInputs() {
+  const eurInput = document.getElementById("eurGnfRate");
+  const usdInput = document.getElementById("usdGnfRate");
+  if (!eurInput || !usdInput) return;
+
+  eurInput.value = "";
+  usdInput.value = "";
+  updateCurrencyRatesSaveButton();
+}
+
+function updateCurrencyRatesSaveButton() {
+  const eurInput = document.getElementById("eurGnfRate");
+  const usdInput = document.getElementById("usdGnfRate");
+  const saveButton = document.getElementById("saveCurrencyRatesButton");
+  if (!eurInput || !usdInput || !saveButton) return;
+
+  saveButton.disabled = eurInput.value.trim() === "" && usdInput.value.trim() === "";
+}
+
+async function saveCurrencyRates() {
+  const shop = getCurrentShop();
+  const eurValue = document.getElementById("eurGnfRate").value;
+  const usdValue = document.getElementById("usdGnfRate").value;
+
+  if (eurValue.trim() === "" && usdValue.trim() === "") {
+    showToast("Saisissez au moins un taux avant l’enregistrement.", "warning");
+    return;
+  }
+
+  const eurRate = eurValue === "" ? shop?.eur_gnf_rate ?? null : Number(eurValue);
+  const usdRate = usdValue === "" ? shop?.usd_gnf_rate ?? null : Number(usdValue);
+
+  if (!shop?.id) {
+    showToast("Aucune boutique active.", "error");
+    return;
+  }
+  if (
+    (eurRate !== null && (!Number.isFinite(eurRate) || eurRate <= 0)) ||
+    (usdRate !== null && (!Number.isFinite(usdRate) || usdRate <= 0))
+  ) {
+    showToast("Les taux doivent être des nombres supérieurs à zéro.", "error");
+    return;
+  }
+  if (!navigator.onLine) {
+    showToast("Connectez-vous à Internet pour enregistrer les taux.", "warning");
+    return;
+  }
+
+  try {
+    const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError) throw authError;
+    if (!authData.user?.id) {
+      showToast("Impossible d'identifier l'utilisateur connecté.", "error");
+      return;
+    }
+
+    const { data: profile, error: profileError } = await supabaseClient
+      .from("profiles")
+      .select("username")
+      .eq("id", authData.user.id)
+      .single();
+    if (profileError) throw profileError;
+    if (!profile?.username) {
+      showToast("Impossible de récupérer le nom de l'utilisateur connecté.", "error");
+      return;
+    }
+
+    const { data, error } = await supabaseClient
+      .from("shops")
+      .update({
+        eur_gnf_rate: eurRate,
+        usd_gnf_rate: usdRate,
+        currency_rates_updated_by: authData.user.id,
+        currency_rates_updated_by_username: profile.username
+      })
+      .eq("id", shop.id)
+      .select()
+      .single();
+    if (error) throw error;
+
+    localStorage.setItem("storeInfo", JSON.stringify(data));
+    await db.shops.put(data);
+    document.getElementById("eurGnfRate").value = "";
+    document.getElementById("usdGnfRate").value = "";
+    updateCurrencyRatesSaveButton();
+    showToast("Taux enregistrés.", "success");
+  } catch (error) {
+    console.error("Erreur d'enregistrement des taux :", error);
+    showToast("Impossible d'enregistrer les taux de conversion.", "error");
+  }
+}
+
 /************************************************************
  * SECTION GESTION DES MAGASINS 
  ***********************************************************/

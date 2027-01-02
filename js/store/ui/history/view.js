@@ -87,12 +87,12 @@ function renderKPIBlock(stats) {
       font-weight:bold;
       margin-bottom:10px;
     ">
-      💰 CA brut : ${formatPrice(stats.totalBrut)} |
-      💸 Remise : ${stats.totalRemise > 0 ? `<span style="color:red;">- ${formatPrice(stats.totalRemise)} GNF</span>` : "-"} |
-      ↩️ Retours remboursés : ${stats.totalRefunds > 0 ? `<span style="color:red;">- ${formatPrice(stats.totalRefunds)} GNF</span>` : "-"} |
-      💰 CA net : ${formatPrice(caNet)} |
-      ✅ CA encaissé : ${formatPrice(stats.totalEncaisseNet)} |
-      🟠 Crédit : ${formatPrice(stats.encours)} |
+      💰 CA brut : ${formatGnfCurrency(stats.totalBrut)} |
+      💸 Remise : ${stats.totalRemise > 0 ? `<span style="color:red;">- ${formatGnfCurrency(stats.totalRemise)}</span>` : "-"} |
+      ↩️ Retours remboursés : ${stats.totalRefunds > 0 ? `<span style="color:red;">- ${formatGnfCurrency(stats.totalRefunds)}</span>` : "-"} |
+      💰 CA net : ${formatGnfCurrency(caNet)} |
+      ✅ CA encaissé : ${formatGnfCurrency(stats.totalEncaisseNet)} |
+      🟠 Crédit : ${formatGnfCurrency(stats.encours)} |
       🎟️ Tickets : ${stats.nbTickets} |
       📦 Articles : ${stats.totalItems} |
       🧩 Références : ${nbProduits}
@@ -136,12 +136,12 @@ function renderSalesComparisonTable(stats, comparison) {
 
   return `
     <h2>
-      CA du jour avec comparaison au dernier jour actif : 
+      CA du jour avec comparaison au dernier jour actif :
       ${safeDate}
     </h2>
 
     <table style="width:100%; text-align:center;">
-      
+
       <tr>
         <th>KPI</th>
         <th>CA net du jour</th>
@@ -155,24 +155,24 @@ function renderSalesComparisonTable(stats, comparison) {
 
         <td>
           <strong class="price-cell">
-            ✅ ${formatPrice(stats.totalEncaisseNet)} GNF encaissé
+            ✅ ${formatGnfCurrency(stats.totalEncaisseNet)} encaissé
           </strong>
 
           ${stats.encours > 0 ? `
             <div style="color:orange; font-size:12px;">
-              🟠 ${formatPrice(stats.encours)} crédit
+              🟠 ${formatGnfCurrency(stats.encours)} crédit
             </div>
           ` : ""}
         </td>
 
         <td>
           <strong class="price-cell">
-            ✅ ${formatPrice(lastCA)} GNF encaissé
+            ✅ ${formatGnfCurrency(lastCA)} encaissé
           </strong>
 
           ${lastEncours > 0 ? `
             <div style="color:orange; font-size:12px;">
-              🟠 ${formatPrice(lastEncours)} crédit
+              🟠 ${formatGnfCurrency(lastEncours)} crédit
             </div>
           ` : ""}
         </td>
@@ -249,22 +249,22 @@ function renderCategoryTableHistoDay(stats, dateStr) {
     html += `
       <tr>
         <td><span class="price-cell">${cat}</span></td>
-        <td><strong class="price-cell">${formatPrice(val.brut)} GNF</strong></td>        
+        <td><strong class="price-cell">${formatGnfCurrency(val.brut)}</strong></td>
         <td style="color:red">
-          ${val.remise > 0 ? `- ${formatPrice(val.remise)} GNF` : "-"}
+          ${val.remise > 0 ? `- ${formatGnfCurrency(val.remise)}` : "-"}
         </td>
 
          <td style="color:red">
-          ${val.retours > 0 ? `- ${formatPrice(val.retours)} GNF` : "-"}
+          ${val.retours > 0 ? `- ${formatGnfCurrency(val.retours)}` : "-"}
         </td>
         <td>
           <strong class="price-cell">
-            ✅ ${formatPrice(val.encaisseNet)} GNF encaissé
+            ✅ ${formatGnfCurrency(val.encaisseNet)} encaissé
           </strong>
 
           ${val.credit > 0 ? `
             <div style="color:orange; font-size:12px;">
-              🟠 ${formatPrice(val.credit)} crédit
+              🟠 ${formatGnfCurrency(val.credit)} crédit
             </div>
           ` : ""}
         </td>
@@ -436,23 +436,23 @@ function renderTopCATable(data) {
 
               <td>
                 <strong class="price-cell">
-                  ${formatPrice(val.brut)} GNF
+                  ${formatGnfCurrency(val.brut)}
                 </strong>
               </td>
 
               <td style="color:red">
-                ${val.remise > 0 ? `- ${formatPrice(val.remise)} GNF` : "-"}  
+                ${val.remise > 0 ? `- ${formatGnfCurrency(val.remise)}` : "-"}
               </td>
 
               <td style="color:red">
-                ${val.retours > 0 ? `- ${formatPrice(val.retours)} GNF` : "-"}  
+                ${val.retours > 0 ? `- ${formatGnfCurrency(val.retours)}` : "-"}
               </td>
-              
+
               <td>
-                <strong class="price-cell">✅ ${formatPrice(val.encaisseNet)} GNF encaissé</strong>
+                <strong class="price-cell">✅ ${formatGnfCurrency(val.encaisseNet)} encaissé</strong>
                 ${val.credit > 0 ? `
                  <div style="color:orange; font-size:12px;">
-                   🟠 ${formatPrice(val.credit)} crédit
+                   🟠 ${formatGnfCurrency(val.credit)} crédit
                </div>
               ` : ""}
              </td>
@@ -530,8 +530,8 @@ function renderMobileKPI(stats, comparison, selectedDate) {
 
   const displayAmountDiff =
     amountDiff >= 0
-      ? `+${formatPrice(amountDiff)} GNF`
-      : `-${formatPrice(Math.abs(amountDiff))} GNF`;
+      ? `+${formatGnfCurrency(amountDiff)}`
+      : `-${formatGnfCurrency(Math.abs(amountDiff))}`;
 
   // ✅ TOP 3
   const top3 = Object.entries(productStatsCA || {})
@@ -548,7 +548,7 @@ function renderMobileKPI(stats, comparison, selectedDate) {
       </div>
 
       <div class="top-product-ca">
-        ${formatPrice(p[1].encaisseNet)} GNF
+        ${formatGnfCurrency(p[1].encaisseNet)}
       </div>
 
     </div>
@@ -564,36 +564,36 @@ function renderMobileKPI(stats, comparison, selectedDate) {
       </div>
 
       <div class="bloc">
-        <div>Brut : <strong>${formatPrice(totalBrut)} GNF</strong></div>
+        <div>Brut : <strong>${formatGnfCurrency(totalBrut)}</strong></div>
          ${totalRemise > 0 ? `
         <div style="color:red;">
-          💸 Remise : - ${formatPrice(totalRemise)} GNF
+          💸 Remise : - ${formatGnfCurrency(totalRemise)}
         </div>
          ` : ""}
 
          ${totalRefunds > 0 ? `
         <div style="color:red;">
-          ↩️ Retours client : - ${formatPrice(totalRefunds)} GNF
+          ↩️ Retours client : - ${formatGnfCurrency(totalRefunds)}
         </div>
          ` : ""}
 
-        <div>💰 CA Net : <strong>${formatPrice(caNet)} GNF</strong></div>
+        <div>💰 CA Net : <strong>${formatGnfCurrency(caNet)}</strong></div>
          ${encours > 0 ? `
-          <div>🟠 Crédit : <strong>${formatPrice(encours)} GNF</strong></div>
+          <div>🟠 Crédit : <strong>${formatGnfCurrency(encours)}</strong></div>
         ` : ""}
       </div>
-        <div>✅ Encaissé : <strong>${formatPrice(totalEncaisseNet)} GNF</strong></div>
+        <div>✅ Encaissé : <strong>${formatGnfCurrency(totalEncaisseNet)}</strong></div>
 
 
       <div class="bloc">
-        🎟️ Tickets : <strong>${nbTickets}</strong>  
+        🎟️ Tickets : <strong>${nbTickets}</strong>
         📦 Articles : <strong>${totalItems}</strong>
       </div>
 
       <div class="bloc">
         📊 Vs ${lastDate} :
         <div>
-          ${formatPrice(totalEncaisseNet)} GNF vs ${formatPrice(lastCA)} GNF
+          ${formatGnfCurrency(totalEncaisseNet)} vs ${formatGnfCurrency(lastCA)}
         </div>
         <div style="color:${colorDiff(diff)}; font-weight:600;">
             ${displayAmountDiff}
@@ -603,7 +603,7 @@ function renderMobileKPI(stats, comparison, selectedDate) {
           ${displayDiff}
         </strong>
       </div>
-       
+
 
       <div class="bloc">
         🔥 Top 3 produits :

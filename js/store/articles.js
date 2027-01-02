@@ -233,10 +233,10 @@ function renderDesktopProducts(data) {
   <td>
     ${p.promo > 0
         ? `
-        <span class="price-old">${formatPrice(p.price)} GNF</span><br>
-        <span class="price-new">${formatPrice(p.finalPrice)} GNF</span>
+        <span class="price-old">${formatGnfCurrency(p.price)}</span><br>
+        <span class="price-new">${formatGnfCurrency(p.finalPrice)}</span>
       `
-        : `${formatPrice(p.price)} GNF`
+        : `${formatGnfCurrency(p.price)}`
       }
   </td>
 
@@ -373,16 +373,16 @@ function renderMobileProducts(products) {
        ${promo > 0
           ? `
         <span class="price-old">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
 
         <span class="price-new">
-          ${formatPrice(finalDetailPrice)} GNF
+          ${formatGnfCurrency(finalDetailPrice)}
         </span>
       `
           : `
         <span class="price-new">
-          ${formatPrice(detailPrice)} GNF
+          ${formatGnfCurrency(detailPrice)}
         </span>
       `
         }
@@ -393,7 +393,7 @@ function renderMobileProducts(products) {
       <div class="price-wholesale">
         📦 Gros :
         <span class="price-gros">
-          ${formatPrice(wholesalePrice)} GNF
+          ${formatGnfCurrency(wholesalePrice)}
         </span>
         
          <div class="price-threshold">

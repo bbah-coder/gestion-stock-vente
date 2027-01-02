@@ -417,6 +417,127 @@ function formatCurrency(amount, devise = 'GNF') {
   return `${formatPricePDF(amount)} ${getCurrencySymbol(devise)}`;
 }
 
+function getCurrencyRate(currency) {
+  if (currency === "GNF") return 1;
+  const shop = JSON.parse(localStorage.getItem("storeInfo") || "null");
+  const rate = Number(
+    currency === "EUR" ? shop?.eur_gnf_rate : currency === "USD" ? shop?.usd_gnf_rate : null
+  );
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
+}
+
+function convertGnfToCurrency(amount, currency) {
+  const rate = getCurrencyRate(currency);
+  if (!rate) return null;
+  if (Number(amount) <= 0) return 0;
+  return Math.max(
+    0.01,
+    Math.round((Number(amount) / rate + Number.EPSILON) * 100) / 100
+  );
+}
+
+function convertCurrencyToGnf(amount, currency) {
+  const rate = getCurrencyRate(currency);
+  return rate
+    ? Math.round((Number(amount) * rate + Number.EPSILON) * 100) / 100
+    : null;
+}
+
+function getAppliedGnfAmount(amount, currency, amountDue) {
+  const converted = convertCurrencyToGnf(amount, currency);
+  if (converted === null) return null;
+
+  if (currency !== "GNF" && amount >= convertGnfToCurrency(amountDue, currency)) {
+    return amountDue;
+  }
+  return Math.min(converted, amountDue);
+}
+
+function getPaymentCurrency() {
+  return document.getElementById("paymentCurrency")?.value || "GNF";
+}
+
+function initPaymentCurrencyOptions() {
+  for (const id of ["paymentCurrency", "creditPaymentCurrency"]) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+
+    for (const currency of ["EUR", "USD"]) {
+      const option = select.querySelector(`option[value="${currency}"]`);
+      const available = Boolean(getCurrencyRate(currency));
+      option.disabled = !available;
+      option.title = available
+        ? ""
+        : "Configurez le taux dans les paramètres de la boutique.";
+    }
+
+    if (id === "paymentCurrency") {
+      const selected = localStorage.getItem("paymentCurrency") || "GNF";
+      select.value = getCurrencyRate(selected) ? selected : "GNF";
+    } else {
+      const selected = localStorage.getItem("creditPaymentCurrency") || getPaymentCurrency();
+      select.value = getCurrencyRate(selected) ? selected : "GNF";
+    }
+  }
+
+  onPaymentCurrencyChange();
+  onCreditPaymentCurrencyChange();
+}
+
+function formatGnfCurrency(amount) {
+  return `${formatPrice(amount)} GNF`;
+}
+
+function formatCurrencyAmount(amount, currency) {
+  return `${formatPrice(amount)} ${getCurrencySymbol(currency)}`;
+}
+
+function formatGnfInCurrency(amount, currency) {
+  const converted = convertGnfToCurrency(amount, currency);
+  return converted === null
+    ? formatGnfCurrency(amount)
+    : formatCurrencyAmount(converted, currency);
+}
+
+function formatPaymentSummary(amount, currency = getPaymentCurrency()) {
+  if (currency === "GNF") return formatGnfCurrency(amount);
+  return `${formatGnfInCurrency(amount, currency)} (équiv. ${formatGnfCurrency(amount)})`;
+}
+
+function formatRecordedPayment(payment) {
+  if (payment?.currency && payment.currencyAmount !== undefined) {
+    return formatCurrencyAmount(payment.currencyAmount, payment.currency);
+  }
+  return formatGnfCurrency(payment?.amount ?? payment?.total ?? 0);
+}
+
+function formatPaymentTender(payment) {
+  if (!payment) return "Non renseigné";
+  if (payment.type !== "credit") return formatRecordedPayment(payment);
+
+  const payments = payment.payments || [];
+  return payments.length
+    ? payments.map(formatRecordedPayment).join(" + ")
+    : "Aucun versement";
+}
+
+function formatRecordedPaymentPDF(payment) {
+  if (payment?.currency && payment.currencyAmount !== undefined) {
+    return formatCurrency(payment.currencyAmount, payment.currency);
+  }
+  return `${formatPricePDF(payment?.amount ?? payment?.total ?? 0)} GNF`;
+}
+
+function formatPaymentTenderPDF(payment) {
+  if (!payment) return "Non renseigné";
+  if (payment.type !== "credit") return formatRecordedPaymentPDF(payment);
+
+  const payments = payment.payments || [];
+  return payments.length
+    ? payments.map(formatRecordedPaymentPDF).join(" + ")
+    : "Aucun versement";
+}
+
 /************************************************************
  * 💰 FORMAT PRIX (PDF)
  * ----------------------------------------------------------

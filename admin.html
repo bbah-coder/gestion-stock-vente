@@ -172,6 +172,46 @@
         </button>
       </div>
 
+      <div class="settings-group currency-rates-group">
+        <div class="settings-label safe">💱 Taux de conversion des paiements</div>
+        <p class="currency-rates-intro">
+          Définissez la valeur d’un euro et d’un dollar en francs guinéens.
+          Ces taux seront utilisés lors des ventes et des versements de crédit.
+        </p>
+        <div class="currency-rates-grid">
+          <div class="currency-rate-card">
+            <div class="currency-rate-heading">
+              <span class="currency-code-badge">EUR</span>
+              <span>Euro</span>
+            </div>
+            <label for="eurGnfRate">Valeur de 1 EUR</label>
+            <div class="currency-rate-control">
+              <span>1 EUR =</span>
+              <input id="eurGnfRate" type="number" min="0.01" step="0.01" placeholder="Ex. 10 000"
+                oninput="updateCurrencyRatesSaveButton()">
+              <span>GNF</span>
+            </div>
+          </div>
+          <div class="currency-rate-card">
+            <div class="currency-rate-heading">
+              <span class="currency-code-badge">USD</span>
+              <span>Dollar américain</span>
+            </div>
+            <label for="usdGnfRate">Valeur de 1 USD</label>
+            <div class="currency-rate-control">
+              <span>1 USD =</span>
+              <input id="usdGnfRate" type="number" min="0.01" step="0.01" placeholder="Ex. 9 000"
+                oninput="updateCurrencyRatesSaveButton()">
+              <span>GNF</span>
+            </div>
+          </div>
+        </div>
+        <button id="saveCurrencyRatesButton" onclick="saveCurrencyRates()"
+          class="btn-action blue currency-rates-save" disabled>
+          💾 Enregistrer les taux
+        </button>
+      </div>
+
     </section>
 
     <section id="formRegister" class="hidden">

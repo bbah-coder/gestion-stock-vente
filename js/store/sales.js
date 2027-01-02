@@ -44,11 +44,79 @@ let saleValidationInProgress = false;
 let currentCreditIndex = null;
 let currentRemainingAmount = 0;
 
+function getCheckoutCurrency() {
+  return getPaymentCurrency();
+}
+
+function onPaymentCurrencyChange() {
+  const currency = getCheckoutCurrency();
+  const rate = getCurrencyRate(currency);
+  const select = document.getElementById("paymentCurrency");
+  const hint = document.getElementById("paymentCurrencyHint");
+
+  if (!rate) {
+    if (select) select.value = "GNF";
+    showToast("Configurez le taux de cette devise dans les paramètres.", "warning");
+    return;
+  }
+
+  localStorage.setItem("paymentCurrency", currency);
+  const paidCurrencyLabel = document.getElementById("paidNowCurrencyLabel");
+  if (paidCurrencyLabel) paidCurrencyLabel.textContent = getCurrencySymbol(currency);
+  if (hint) {
+    hint.textContent = currency === "GNF"
+      ? "Les prix et le paiement restent en GNF."
+      : `Taux appliqué : 1 ${currency} = ${formatGnfCurrency(rate)}.`;
+  }
+
+  if (typeof renderCart === "function" && cart.length) renderCart();
+}
+
+function onCreditPaymentCurrencyChange() {
+  const select = document.getElementById("creditPaymentCurrency");
+  if (!select) return;
+
+  const currency = select.value || "GNF";
+  const rate = getCurrencyRate(currency);
+  const amountLabel = document.getElementById("creditPaymentAmountCurrency");
+  const hint = document.getElementById("creditPaymentRateHint");
+
+  if (!rate) {
+    select.value = "GNF";
+    showToast("Configurez le taux de cette devise dans les paramètres.", "warning");
+    return;
+  }
+
+  localStorage.setItem("creditPaymentCurrency", currency);
+  if (amountLabel) amountLabel.textContent = getCurrencySymbol(currency);
+  if (hint) {
+    hint.textContent = currency === "GNF"
+      ? "Le montant sera enregistré en GNF."
+      : `Taux appliqué : 1 ${currency} = ${formatGnfCurrency(rate)}.`;
+  }
+
+  const amountInput = document.getElementById("creditPaymentAmount");
+  if (amountInput && currentRemainingAmount > 0) {
+    amountInput.step = currency === "GNF" ? "1" : "0.01";
+    amountInput.max = String(convertGnfToCurrency(currentRemainingAmount, currency));
+  }
+  if (currentCreditIndex !== null) {
+    const remainingLabel = document.getElementById("creditRemainingLabel");
+    if (remainingLabel) {
+      remainingLabel.textContent =
+        `💰 Montant restant : ${formatPaymentSummary(currentRemainingAmount, currency)}`;
+    }
+  }
+}
+
 const today = new Date().toISOString().split("T")[0];
 document.getElementById("filterDate").value = today;
 
 //EVENT FILTRE CREDIT
-document.getElementById("searchCredit").addEventListener("input", renderCreditDashboard);
+document.getElementById("searchCredit").addEventListener("input", () => {
+  visibleCreditCount = creditPerPage;
+  renderCreditDashboard();
+});
 
 const inputCredit = document.getElementById("searchCredit");
 const clearBtnCredit = document.getElementById("clearSearchCredit");
@@ -62,6 +130,7 @@ inputCredit.addEventListener("input", () => {
 clearBtnCredit.addEventListener("click", () => {
   inputCredit.value = "";
   clearBtnCredit.style.display = "none";
+  visibleCreditCount = creditPerPage;
   renderCreditDashboard(); // recharge ta liste
 });
 
@@ -589,15 +658,15 @@ function renderCart() {
 
 
     totalEl.innerHTML = `
-    <div><strong>💰 Total :</strong> ${formatPrice(total)} GNF</div>
-    <div style="color:#2ecc71;"><strong>✅ Payé :</strong> ${formatPrice(paid)} GNF</div>
-    <div style="color:#e74c3c;"><strong>📋 Restant :</strong> ${formatPrice(remaining)} GNF</div>
+    <div><strong>💰 Total :</strong> ${formatGnfCurrency(total)}</div>
+    <div style="color:#2ecc71;"><strong>✅ Payé :</strong> ${formatGnfCurrency(paid)}</div>
+    <div style="color:#e74c3c;"><strong>📋 Restant :</strong> ${formatGnfCurrency(remaining)}</div>
   `;
 
   } else {
 
     totalEl.innerHTML = `
-    <div><strong>💰 Total :</strong> ${formatPrice(total)} GNF</div>
+    <div><strong>💰 Total :</strong> ${formatGnfCurrency(total)}</div>
   `;
 
   }
@@ -711,6 +780,8 @@ async function validerPanier() {
 
   //const paymentMethod = document.getElementById("paymentMethod").value;
   const paymentMethod = getPaymentMethod();
+  const paymentCurrency = getCheckoutCurrency();
+  const exchangeRate = getCurrencyRate(paymentCurrency);
 
   const validateBtn = document.getElementById("validateCartBtn");
 
@@ -718,6 +789,11 @@ async function validerPanier() {
 
   // ✅ Anti double-clic
   if (saleValidationInProgress) {
+    return;
+  }
+
+  if (!exchangeRate) {
+    showToast("Configurez le taux de cette devise dans les paramètres.", "error");
     return;
   }
 
@@ -906,13 +982,31 @@ async function validerPanier() {
           creditData.remaining <= 0 ? "PAYÉ" : "EN ATTENTE";
       }
 
-      paymentDetails = creditData;
+      paymentDetails = {
+        ...creditData,
+        currency: paymentCurrency,
+        exchangeRate,
+        currencyAmount: convertGnfToCurrency(totalNet, paymentCurrency),
+        roundingAdjustmentGnf:
+          (convertCurrencyToGnf(
+            convertGnfToCurrency(totalNet, paymentCurrency),
+            paymentCurrency
+          ) || 0) - totalNet
+      };
     }
 
     if (paymentMethod === "mobile") {
       paymentDetails = {
         type: "mobile",
         total: totalNet,
+        currency: paymentCurrency,
+        exchangeRate,
+        currencyAmount: convertGnfToCurrency(totalNet, paymentCurrency),
+        roundingAdjustmentGnf:
+          (convertCurrencyToGnf(
+            convertGnfToCurrency(totalNet, paymentCurrency),
+            paymentCurrency
+          ) || 0) - totalNet,
         status: "PAYÉ"
       };
     }
@@ -921,6 +1015,14 @@ async function validerPanier() {
       paymentDetails = {
         type: "cash",
         total: totalNet,
+        currency: paymentCurrency,
+        exchangeRate,
+        currencyAmount: convertGnfToCurrency(totalNet, paymentCurrency),
+        roundingAdjustmentGnf:
+          (convertCurrencyToGnf(
+            convertGnfToCurrency(totalNet, paymentCurrency),
+            paymentCurrency
+          ) || 0) - totalNet,
         status: "PAYÉ"
       };
     }
@@ -1520,29 +1622,29 @@ async function renderSalesByDay() {
        <td><span class="price-cell">${displayDate}</span></td>
  
        <td>
-         <strong class="price-cell">${formatPrice(summary[date].brut)} GNF</strong>
+         <strong class="price-cell">${formatGnfCurrency(summary[date].brut)}</strong>
        </td>
  
       <td style="${summary[date].remise > 0 ? 'color:red;' : 'color:#999;'}">
        ${summary[date].remise > 0
-        ? `- ${formatPrice(summary[date].remise)} GNF`
+        ? `- ${formatGnfCurrency(summary[date].remise)}`
         : "-"
       }
      </td>
 
       <td style="${summary[date].retours > 0 ? 'color:red;' : 'color:#999;'}">
        ${summary[date].retours > 0
-        ? `- ${formatPrice(summary[date].retours)} GNF`
+        ? `- ${formatGnfCurrency(summary[date].retours)}`
         : "-"
       }
      </td>
  
     <td>
-     <strong class="price-cell">✅ ${formatPrice(summary[date].encaisseNet)} GNF encaissé</strong>
+     <strong class="price-cell">✅ ${formatGnfCurrency(summary[date].encaisseNet)} encaissé</strong>
  
      ${summary[date].credit > 0 ? `
        <div style="color:orange; font-size:12px;">
-         🟠 ${formatPrice(summary[date].credit)} crédit
+         🟠 ${formatGnfCurrency(summary[date].credit)} crédit
        </div>
      ` : ""}
    </td>
@@ -1888,26 +1990,38 @@ function openCreditModal() {
 
   }, 0);
 
+  const currency = getCheckoutCurrency();
+  const rate = getCurrencyRate(currency);
+  if (!rate) {
+    showToast("Configurez le taux de cette devise dans les paramètres.", "error");
+    modal.style.display = "none";
+    return;
+  }
+
   // ✅ inputs
   const paidInput = document.getElementById("paidNow");
   const remainingInput = document.getElementById("remaining");
 
   // ✅ reset valeurs
   paidInput.value = 0;
+  paidInput.step = currency === "GNF" ? "1" : "0.01";
+  paidInput.max = String(convertGnfToCurrency(total, currency));
   remainingInput.value = total;
 
   // ✅ ✅ ✅ EVENT ULTRA IMPORTANT (fix principal)
   paidInput.oninput = function () {
 
-    let paid = Number(this.value) || 0;
+    let paidCurrency = Number(this.value) || 0;
+    const maximumCurrencyAmount = convertGnfToCurrency(total, currency);
 
     // ✅ empêcher dépassement
-    if (paid > total) {
-      paid = total;
-      this.value = total;
+    if (paidCurrency > maximumCurrencyAmount) {
+      paidCurrency = maximumCurrencyAmount;
+      this.value = maximumCurrencyAmount;
     }
 
-    const remaining = total - paid;
+    const paid = getAppliedGnfAmount(paidCurrency, currency, total);
+    const remaining = Math.max(total - paid, 0);
 
     // ✅ update UI
     remainingInput.value = remaining;
@@ -1920,9 +2034,13 @@ function openCreditModal() {
       type: "credit",
       total: total,
       payments: paid > 0 ? [{
-        amount: paid
-      }
-      ] : [],
+        amount: paid,
+        currency,
+        currencyAmount: paidCurrency,
+        exchangeRate: rate,
+        roundingAdjustmentGnf:
+          (convertCurrencyToGnf(paidCurrency, currency) || 0) - paid
+      }] : [],
       remaining: remaining
     };
 
@@ -1962,6 +2080,8 @@ function closeCreditModal() {
 function confirmCredit() {
 
   const paidNow = Number(document.getElementById("paidNow").value) || 0;
+  const currency = getCheckoutCurrency();
+  const rate = getCurrencyRate(currency);
 
   // ✅ TOTAL AVEC REMISE (IMPORTANT)
   const total = cart.reduce((sum, i) => {
@@ -1970,6 +2090,8 @@ function confirmCredit() {
     return sum + (brut - remise);
   }, 0);
 
+  const paidNowGnf = getAppliedGnfAmount(paidNow, currency, total);
+  const maximumPaymentAmount = convertGnfToCurrency(total, currency);
   const dueDate = document.getElementById("dueDate").value;
   const clientName = document.getElementById("clientName").value.trim();
   const clientPhone = document.getElementById("clientPhone").value.trim();
@@ -1980,12 +2102,16 @@ function confirmCredit() {
   }
 
   // ✅ ✅ ✅ SÉCURITÉ MONTANT
-  if (paidNow > total) {
+  if (!rate || paidNowGnf === null) {
+    showToast("Configurez le taux de cette devise dans les paramètres.", "error");
+    return;
+  }
+  if (paidNow > maximumPaymentAmount) {
     showToast("❌ Le montant payé dépasse le total");
     return;
   }
 
-  const remaining = total - paidNow;
+  const remaining = Math.max(total - paidNowGnf, 0);
 
   // ✅ ✅ ✅ DATA CREDIT PROPRE
   creditData = {
@@ -1993,7 +2119,12 @@ function confirmCredit() {
     total: total,
 
     payments: paidNow > 0 ? [{
-      amount: paidNow,
+      amount: paidNowGnf,
+      currency,
+      currencyAmount: paidNow,
+      exchangeRate: rate,
+      roundingAdjustmentGnf:
+        (convertCurrencyToGnf(paidNow, currency) || 0) - paidNowGnf,
       date: new Date().toISOString()
     }] : [],
 
@@ -2163,9 +2294,18 @@ async function addPayment(index) {
   currentCreditIndex = index;
   currentRemainingAmount = remaining;
 
-  document.getElementById("creditRemainingLabel").textContent = `💰 Montant restant : ${formatPrice(remaining)} GNF`;
+  const creditCurrencySelect = document.getElementById("creditPaymentCurrency");
+  const preferredCurrency = localStorage.getItem("creditPaymentCurrency") || getCheckoutCurrency();
+  creditCurrencySelect.value = getCurrencyRate(preferredCurrency) ? preferredCurrency : "GNF";
+  onCreditPaymentCurrencyChange();
 
-  document.getElementById("creditPaymentAmount").value = "";
+  document.getElementById("creditRemainingLabel").textContent =
+    `💰 Montant restant : ${formatPaymentSummary(remaining, creditCurrencySelect.value)}`;
+
+  const amountInput = document.getElementById("creditPaymentAmount");
+  amountInput.value = "";
+  amountInput.step = creditCurrencySelect.value === "GNF" ? "1" : "0.01";
+  amountInput.max = String(convertGnfToCurrency(remaining, creditCurrencySelect.value));
 
   document.getElementById("creditPaymentModal").style.display = "flex";
 
@@ -2177,17 +2317,20 @@ async function addPayment(index) {
 async function saveCreditPayment() {
 
   const amount = Number(document.getElementById("creditPaymentAmount")?.value || 0);
+  const currency = document.getElementById("creditPaymentCurrency")?.value || "GNF";
+  const exchangeRate = getCurrencyRate(currency);
+  const amountGnf = getAppliedGnfAmount(amount, currency, currentRemainingAmount);
 
-  if (!amount || amount <= 0) {
+  if (!exchangeRate || amountGnf === null || !amount || amount <= 0) {
 
     showToast("❌ Montant invalide");
 
     return;
   }
 
-  if (amount > currentRemainingAmount) {
+  if (amount > convertGnfToCurrency(currentRemainingAmount, currency)) {
 
-    showToast(`❌ Le montant dépasse la dette (${formatPrice(currentRemainingAmount)} GNF)`);
+    showToast(`❌ Le montant dépasse la dette (${formatPaymentSummary(currentRemainingAmount, currency)})`);
     return;
   }
 
@@ -2243,10 +2386,16 @@ async function saveCreditPayment() {
   // ✅ ajout paiement
   sale.payment.payments.push({
 
-    amount,
+    amount: amountGnf,
+    currency,
+    currencyAmount: amount,
+    exchangeRate,
+    roundingAdjustmentGnf:
+      (convertCurrencyToGnf(amount, currency) || 0) - amountGnf,
     date:
       new Date().toISOString(),
     paymentMethod,
+    created_by: localStorage.getItem("username") || "Inconnu",
 
     bankName:
       paymentMethod === "check"
@@ -2435,7 +2584,10 @@ document.getElementById("paidNow").addEventListener("input", function () {
     return sum + (brut - remise);
   }, 0);
 
-  const paid = Number(this.value) || 0;
+  const paid = convertCurrencyToGnf(
+    Number(this.value) || 0,
+    getCheckoutCurrency()
+  ) || 0;
 
   const remaining = total - paid;
 

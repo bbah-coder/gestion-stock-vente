@@ -3,6 +3,9 @@ async function addCashMovement({
     type,
     category,
     amount,
+    currency = "GNF",
+    currencyAmount = amount,
+    exchangeRate = 1,
     paymentMethod = "",
     invoiceNumber = "",
     reference = "",
@@ -22,8 +25,26 @@ async function addCashMovement({
 
     const montant = Number(amount);
 
-    if (!Number.isSafeInteger(montant) || montant <= 0) {
+    if (
+        !Number.isFinite(montant) ||
+        !Number.isSafeInteger(Math.round(montant * 100)) ||
+        montant <= 0
+    ) {
         throw new Error("Montant invalide");
+    }
+
+    const montantDevise = Number(currencyAmount);
+    const taux = Number(exchangeRate);
+    const devisesAutorisees = ["GNF", "EUR", "USD"];
+
+    if (
+        !devisesAutorisees.includes(currency) ||
+        !Number.isFinite(montantDevise) ||
+        montantDevise <= 0 ||
+        !Number.isFinite(taux) ||
+        taux <= 0
+    ) {
+        throw new Error("Devise ou taux de conversion invalide");
     }
 
     if (!category?.trim()) {
@@ -55,6 +76,9 @@ async function addCashMovement({
         type,
         category: category.trim(),
         amount: montant,
+        currency,
+        currency_amount: montantDevise,
+        exchange_rate: taux,
         payment_method: paymentMethod,
         invoice_number: invoiceNumber || null,
         reference: reference || null,
@@ -130,6 +154,9 @@ async function saveCashMovementSupabase(movement) {
                     type: movement.type,
                     category: movement.category,
                     amount: movement.amount,
+                    currency: movement.currency,
+                    currency_amount: movement.currency_amount,
+                    exchange_rate: movement.exchange_rate,
                     payment_method: movement.payment_method,
                     invoice_number: movement.invoice_number,
                     reference: movement.reference,

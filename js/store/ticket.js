@@ -4,15 +4,18 @@
 
 let cashVisibleCount = 5; //✅ 4 cartes par défaut à afficher pour les mouvement de caisse
 
-const ticketPerPage = 4; // ✅ 4 tickets par défaut
-let showAllTickets = false;
+const ticketPerPage = 5;
+let visibleTicketCount = ticketPerPage;
 
 //INITIALISATION SEARCH TICKET VALUE INPUT
 const input = document.getElementById("searchPhoneTicket");
 const clearBtn = document.getElementById("clearSearch");
 
 if (input && !input.dataset.bound) {
-  input.addEventListener("input", renderTickets);
+  input.addEventListener("input", () => {
+    visibleTicketCount = ticketPerPage;
+    renderTickets();
+  });
   input.dataset.bound = "true"; // ✅ évite doublons
 }
 
@@ -27,7 +30,6 @@ if (input && clearBtn) {
       clearBtn.parentElement.classList.remove("active");
     }
 
-    renderTickets(); // ✅ ton filtre continue de marcher
   });
 
   // ✅ clic croix
@@ -35,7 +37,8 @@ if (input && clearBtn) {
     input.value = "";
     clearBtn.parentElement.classList.remove("active");
 
-    renderTickets(); // ✅ reset filtre
+    visibleTicketCount = ticketPerPage;
+    renderTickets();
   });
 
 }
@@ -59,6 +62,7 @@ async function getTickets() {
 
     // ✅ ✅ FIX ICI
     payment: s.payment?.type || "cash",
+    paymentDetails: s.payment || null,
 
     total: s.total || 0,
 
@@ -98,31 +102,6 @@ async function renderTickets() {
 
   const list = document.getElementById("ticketList");
   list.innerHTML = "";
-
-  /*AJOUT BOUTON RETOUR EN HAUT*/
-  list.innerHTML = "";
-
-  // ✅ bouton retour en haut (si mode ALL)
-  if (showAllTickets) {
-
-    const topBtn = document.createElement("button");
-    topBtn.id = "ticketBackTop";
-    topBtn.textContent = "🔙 Retour";
-
-    topBtn.className = "ticket-load-btn";
-
-    topBtn.onclick = () => {
-      showAllTickets = false;
-      renderTickets();
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
-    };
-
-    list.appendChild(topBtn);
-  }
-
 
   const dateFilter = document.getElementById("ticketDate").value;
   const paymentFilter = document.getElementById("ticketPayment").value;
@@ -193,13 +172,7 @@ async function renderTickets() {
   });
 
   // ✅ PAGINATION
-  let visible;
-
-  if (showAllTickets) {
-    visible = filtered; // ✅ tous les tickets
-  } else {
-    visible = filtered.slice(0, ticketPerPage); // ✅ seulement 4
-  }
+  const visible = filtered.slice(0, visibleTicketCount);
 
   /*GROUPER PAR MOIS*/
   const grouped = {};
@@ -247,7 +220,11 @@ async function renderTickets() {
 
     // ✅ cacher bouton
     const btn = document.getElementById("ticketLoadMore");
-    btn.style.display = "none";
+    if (btn?.parentElement) {
+      btn.parentElement.style.display = "none";
+    } else if (btn) {
+      btn.style.display = "none";
+    }
 
     return;
   }
@@ -339,7 +316,10 @@ async function renderTickets() {
         </div>
 
         <div class="ticket-total">
-          💰 ${formatPrice(t.total)} GNF
+          💰 ${formatGnfCurrency(t.total)}
+        </div>
+        <div class="ticket-payment">
+          Reçu : ${formatPaymentTender(t.paymentDetails)}
         </div>
 
         <div class="ticket-actions">
@@ -368,13 +348,16 @@ async function renderTickets() {
 
   // ✅ BOUTON LOAD MORE
   const btn = document.getElementById("ticketLoadMore");
+  const remaining = filtered.length - visible.length;
 
-  // ✅ TOUJOURS AFFICHER LE BOUTON
-  btn.style.display = "block";
-
-  btn.textContent = showAllTickets
-    ? "🔙 Retour"
-    : "Afficher plus";
+  if (btn) {
+    if (btn.parentElement) {
+      btn.parentElement.style.display = remaining > 0 ? "flex" : "none";
+    } else {
+      btn.style.display = remaining > 0 ? "block" : "none";
+    }
+    btn.textContent = `Afficher plus (${remaining} restants)`;
+  }
 }
 
 
@@ -416,12 +399,12 @@ async function showTicketDetail(id) {
       text += `${item.name} x ${qty}\n`;
       if (item.isWholesale) {
         text += `📦 Tarif gros appliqué\n`;
-        text += `Prix gros : ${formatPrice(item.wholesalePrice)} GNF\n`;
+        text += `Prix gros : ${formatGnfCurrency(item.wholesalePrice)}\n`;
       } else {
         text += `🛒 Tarif détail appliqué\n`;
-        text += `Prix détail : ${formatPrice(item.detailPrice)} GNF\n`;
+        text += `Prix détail : ${formatGnfCurrency(item.detailPrice)}\n`;
       }
-      text += `${qty} x ${formatPrice(price)} GNF = ${formatPrice(subtotal)} GNF\n\n`;
+      text += `${qty} x ${formatGnfCurrency(price)} = ${formatGnfCurrency(subtotal)}\n\n`;
 
     });
   }
@@ -432,10 +415,10 @@ async function showTicketDetail(id) {
   const totalNet = t.total || (totalBrut - remise);
 
   text += "-------------------------\n";
-  text += `Total brut : ${formatPrice(totalBrut)}\n`;
+  text += `Total brut : ${formatGnfCurrency(totalBrut)}\n`;
 
   if (remise > 0) {
-    text += `Remise : -${formatPrice(remise)}\n`;
+    text += `Remise : -${formatGnfCurrency(remise)}\n`;
   }
 
   if (t.payment === "credit") {
@@ -446,15 +429,16 @@ async function showTicketDetail(id) {
     const encaisse = total - remaining;
 
     if (encaisse > 0) {
-      text += `✅ Payé : ${formatPrice(encaisse)} GNF\n`;
+      text += `✅ Payé : ${formatGnfCurrency(encaisse)}\n`;
     }
 
     if (remaining > 0) {
-      text += `🟠 Reste à payer : ${formatPrice(remaining)} GNF\n`;
+      text += `🟠 Reste à payer : ${formatGnfCurrency(remaining)}\n`;
     }
   }
 
-  text += `\n✅ Total net : ${formatPrice(totalNet)} GNF`;
+  text += `\n✅ Total net : ${formatGnfCurrency(totalNet)}`;
+  text += `\n💳 Reçu : ${formatPaymentTender(t.paymentDetails)}`;
 
   showToast(text);
 }
@@ -472,15 +456,9 @@ function getPaymentLabelPDF(mode) {
 
 function cleanText(text) {
   return String(text)
-    .replace(/[^\x00-\x7F]/g, "") // ✅ supprime caractères corrompus
+    .replace(/[^\x00-\x7F€\u00e7\u00c7]/g, "") // ✅ supprime caractères corrompus
     .replace(/\s+/g, " ")         // ✅ nettoie espaces
     .trim();
-}
-
-function formatPricePDFTicket(value) {
-  return Number(value || 0)
-    .toFixed(0)       // ✅ pas de décimales inutiles
-    .replace(/,/g, ""); // ✅ évite les séparateurs exotiques
 }
 
 /* EXPORT PDF */
@@ -542,6 +520,14 @@ async function exportTicketPDF(id) {
 
   y += 5;
   doc.text(
+    cleanText(`Facture : ${t.invoiceNumber || "-"}`),
+    40,
+    y,
+    { align: "center" }
+  );
+
+  y += 5;
+  doc.text(
     cleanText(`${date.toLocaleDateString()} ${date.toLocaleTimeString()}`),
     40,
     y,
@@ -580,7 +566,7 @@ async function exportTicketPDF(id) {
 
     doc.text(
       cleanText(
-        `${qty} x ${formatPrice(price)} GNF = ${formatPrice(subtotal)} GNF`
+        `${qty} x ${formatGnfCurrency(price)} = ${formatGnfCurrency(subtotal)}`
       ),
       5,
       y
@@ -601,11 +587,11 @@ async function exportTicketPDF(id) {
   const credit = t.credit || 0;
   const totalNet = t.total || (totalBrut - remise);
 
-  doc.text(cleanText(`Total brut : ${formatPrice(totalBrut)} GNF`), 5, y);
+  doc.text(cleanText(`Total brut : ${formatGnfCurrency(totalBrut)}`), 5, y);
   y += 5;
 
   if (remise > 0) {
-    doc.text(cleanText(`Remise : -${formatPrice(remise)} GNF`), 5, y);
+    doc.text(cleanText(`Remise : -${formatGnfCurrency(remise)}`), 5, y);
     y += 5;
   }
 
@@ -617,12 +603,12 @@ async function exportTicketPDF(id) {
     const encaisse = total - remaining;
 
     if (encaisse > 0) {
-      doc.text(`Payé : ${formatPricePDF(encaisse)} GNF`, 5, y);
+      doc.text(`Payé : ${formatGnfCurrency(encaisse)}`, 5, y);
       y += 5;
     }
 
     if (remaining > 0) {
-      doc.text(`Reste à payer : ${formatPricePDF(remaining)} GNF`, 5, y);
+      doc.text(`Reste à payer : ${formatGnfCurrency(remaining)}`, 5, y);
       y += 5;
     }
 
@@ -635,7 +621,9 @@ async function exportTicketPDF(id) {
 
 
   doc.setFontSize(11);
-  doc.text(cleanText(`TOTAL NET : ${formatPrice(totalNet)} GNF`), 5, y);
+  doc.text(cleanText(`TOTAL NET : ${formatGnfCurrency(totalNet)}`), 5, y);
+  y += 6;
+  doc.text(cleanText(`Reçu : ${formatPaymentTender(t.paymentDetails)}`), 5, y);
 
   // ✅ FOOTER
   y += 8;
@@ -649,24 +637,19 @@ async function exportTicketPDF(id) {
 
 /* LOAD MORE*/
 document.getElementById("ticketLoadMore").onclick = () => {
-
-  showAllTickets = !showAllTickets;
-
+  visibleTicketCount += ticketPerPage;
   renderTickets();
-
-  // ✅ scroll vers le haut
-  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 
 /* FILTRES */
 document.getElementById("ticketDate").onchange = () => {
-  ticketPage = 1;
+  visibleTicketCount = ticketPerPage;
   renderTickets();
 };
 
 document.getElementById("ticketPayment").onchange = () => {
-  ticketPage = 1;
+  visibleTicketCount = ticketPerPage;
   renderTickets();
 };
 
@@ -717,11 +700,11 @@ async function sendTicketWhatsApp(id) {
     articles += `
        ${item.name} x ${qty}
        ${item.isWholesale
-        ? `Prix gros : ${formatPrice(item.wholesalePrice)} GNF`
-        : `Prix détail : ${formatPrice(item.detailPrice)} GNF`
+        ? `Prix gros : ${formatGnfCurrency(item.wholesalePrice)}`
+        : `Prix détail : ${formatGnfCurrency(item.detailPrice)}`
       }
 
-     ${qty} x ${formatPrice(price)} GNF = ${formatPrice(subtotal)} GNF
+     ${qty} x ${formatGnfCurrency(price)} = ${formatGnfCurrency(subtotal)}
 `;
 
   });
@@ -750,13 +733,13 @@ ${getPaymentLabelPDF(t.payment)}
       ${articles}
     --------------------------------
 
-      Total brut: ${formatPrice(totalBrut)} GNF
+      Total brut: ${formatGnfCurrency(totalBrut)}
 `;
 
   // ✅ remise
   if (remise > 0) {
     message +=
-      `Remise: -${formatPrice(remise)} GNF
+      `Remise: -${formatGnfCurrency(remise)}
 `;
   }
 
@@ -770,13 +753,13 @@ ${getPaymentLabelPDF(t.payment)}
 
     if (encaisse > 0) {
       message +=
-        `Payé: ${formatPrice(encaisse)} GNF
+        `Payé: ${formatGnfCurrency(encaisse)}
 `;
     }
 
     if (remaining > 0) {
       message +=
-        `Reste à payer: ${formatPrice(remaining)} GNF
+        `Reste à payer: ${formatGnfCurrency(remaining)}
 `;
     }
 
@@ -789,7 +772,8 @@ ${getPaymentLabelPDF(t.payment)}
 
   message +=
     `
-    TOTAL: ${formatPrice(totalNet)} GNF
+    TOTAL: ${formatGnfCurrency(totalNet)}
+    Reçu: ${formatPaymentTender(t.paymentDetails)}
 
 Merci pour votre achat`;
 
@@ -936,11 +920,12 @@ async function generateInvoicePDF(id) {
   y += 12;
 
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
 
   doc.text("Désignation", 15, y);
-  doc.text("Qté", 115, y);
-  doc.text("P.U", 145, y);
-  doc.text("Total", 190, y, {
+  doc.text("Qté", 113, y, { align: "center" });
+  doc.text("P.U (GNF)", 156, y, { align: "right" });
+  doc.text("Total (GNF)", 194, y, {
     align: "right"
   });
 
@@ -951,6 +936,7 @@ async function generateInvoicePDF(id) {
   y += 8;
 
   doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
 
   let totalBrut = 0;
 
@@ -967,34 +953,33 @@ async function generateInvoicePDF(id) {
 
     totalBrut += total;
 
-    doc.text(
-      cleanText(item.name),
-      15,
-      y
-    );
+    const itemNameLines = doc.splitTextToSize(cleanText(item.name), 82);
+    doc.text(itemNameLines, 15, y);
 
     doc.text(
       String(qty),
-      115,
-      y
+      113,
+      y,
+      { align: "center" }
     );
 
     doc.text(
       formatPricePDF(price),
-      145,
-      y
+      156,
+      y,
+      { align: "right" }
     );
 
     doc.text(
       formatPricePDF(total),
-      190,
+      194,
       y,
       {
         align: "right"
       }
     );
 
-    y += 8;
+    y += Math.max(8, itemNameLines.length * 5);
 
   });
 
@@ -1045,6 +1030,12 @@ async function generateInvoicePDF(id) {
 
   doc.text(
     `TOTAL NET : ${formatPricePDF(totalNet)} GNF`,
+    120,
+    y
+  );
+  y += 8;
+  doc.text(
+    `Reçu : ${formatPaymentTenderPDF(t.paymentDetails)}`,
     120,
     y
   );
@@ -1315,13 +1306,13 @@ async function renderCashMovements() {
   // ==============================
 
   document.getElementById("cashIncome").textContent =
-    `${formatPrice(encaissements)} GNF`;
+    `${formatGnfCurrency(encaissements)}`;
 
   document.getElementById("cashExpense").textContent =
-    `${formatPrice(decaissements)} GNF`;
+    `${formatGnfCurrency(decaissements)}`;
 
   document.getElementById("cashBalance").textContent =
-    `${formatPrice(solde)} GNF`;
+    `${formatGnfCurrency(solde)}`;
 
   // ==============================
   // Les cartes
@@ -1386,6 +1377,10 @@ async function renderCashMovements() {
           : "Vente Mobile Money",
 
       amount: Number(s.total || 0),
+      currency: s.payment?.currency || "GNF",
+      currency_amount:
+        s.payment?.currencyAmount ?? Number(s.total || 0),
+      exchange_rate: s.payment?.exchangeRate || 1,
 
       payment_method: s.payment?.type,
 
@@ -1425,6 +1420,10 @@ async function renderCashMovements() {
           type: "income",
           category: "Paiement crédit",
           amount: Number(p.amount || 0),
+          currency: p.currency || "GNF",
+          currency_amount:
+            p.currencyAmount ?? Number(p.amount || 0),
+          exchange_rate: p.exchangeRate || 1,
           // Mode de paiement réel
           payment_method:
             p.paymentMethod ||
@@ -1433,7 +1432,7 @@ async function renderCashMovements() {
           invoice_number: sale.invoiceNumber,
           comment:
             `Facture ${sale.invoiceNumber || "-"}`,
-          created_by: p.created_by || "",
+          created_by: p.created_by || "Inconnu",
           created_at: p.date,
           // Informations du chèque
           bank_name: p.bankName || "",
@@ -1675,6 +1674,12 @@ async function renderCashMovements() {
                     👤 ${escapeHTML(m.created_by || "Inconnu")}
                 </small>
 
+                ${m.currency && m.currency !== "GNF" && m.currency_amount != null && Number.isFinite(Number(m.currency_amount)) ? `
+                    <small>
+                        💱 Montant en devise : ${escapeHTML(formatCurrencyAmount(Number(m.currency_amount), m.currency))}
+                    </small>
+                ` : ""}
+
                 ${m.comment ? `
                     <small>
                         💬 ${escapeHTML(m.comment)}
@@ -1690,7 +1695,7 @@ async function renderCashMovements() {
                 </span>
 
                 <div class="cash-movement-amount ${escapeHTML(m.type)}">
-                    ${sign}${formatPrice(Number(m.amount) || 0)} GNF
+                    ${sign}${formatGnfCurrency(Number(m.amount) || 0)}
                 </div>
 
             </div>
@@ -1812,8 +1817,81 @@ function showCashMovementModal() {
   if (!modal) return;
 
   document.getElementById("cashMovementForm").reset();
+  initializeCashMovementCurrency();
 
   modal.style.display = "flex";
+}
+
+function initializeCashMovementCurrency() {
+
+  const currencySelect =
+    document.getElementById("cashMovementCurrency");
+
+  if (!currencySelect) return;
+
+  for (const currency of ["EUR", "USD"]) {
+
+    const option =
+      currencySelect.querySelector(`option[value="${currency}"]`);
+
+    if (!option) continue;
+
+    option.disabled = !getCurrencyRate(currency);
+    option.title = option.disabled
+      ? "Configurez le taux dans les paramètres de la boutique."
+      : "";
+
+  }
+
+  const selectedCurrency =
+    localStorage.getItem("cashMovementCurrency") || "GNF";
+
+  currencySelect.value =
+    getCurrencyRate(selectedCurrency)
+      ? selectedCurrency
+      : "GNF";
+
+  onCashMovementCurrencyChange();
+
+}
+
+function onCashMovementCurrencyChange() {
+
+  const currencySelect =
+    document.getElementById("cashMovementCurrency");
+
+  const amountInput =
+    document.getElementById("cashMovementAmount");
+
+  const hint =
+    document.getElementById("cashMovementCurrencyHint");
+
+  const currency = currencySelect?.value || "GNF";
+  const exchangeRate = getCurrencyRate(currency);
+
+  if (!exchangeRate) {
+
+    currencySelect.value = "GNF";
+    showToast("Configurez le taux de cette devise dans les paramètres.", "warning");
+    onCashMovementCurrencyChange();
+    return;
+
+  }
+
+  localStorage.setItem("cashMovementCurrency", currency);
+
+  if (amountInput) {
+    amountInput.step = currency === "GNF" ? "1" : "0.01";
+    amountInput.min = currency === "GNF" ? "1" : "0.01";
+    amountInput.placeholder = currency === "GNF" ? "Ex : 50000" : "Ex : 50.00";
+  }
+
+  if (hint) {
+    hint.textContent = currency === "GNF"
+      ? "Le montant sera comptabilisé en GNF."
+      : `Taux appliqué : 1 ${getCurrencySymbol(currency)} = ${formatGnfCurrency(exchangeRate)}. Le solde sera comptabilisé en GNF.`;
+  }
+
 }
 
 
@@ -1909,6 +1987,15 @@ document.getElementById("cashMovementForm")
     const amount =
       Number(document.getElementById("cashMovementAmount").value);
 
+    const currency =
+      document.getElementById("cashMovementCurrency").value || "GNF";
+
+    const exchangeRate =
+      getCurrencyRate(currency);
+
+    const amountGnf =
+      convertCurrencyToGnf(amount, currency);
+
     const paymentMethod =
       document.getElementById("cashMovementPaymentMethod").value;
 
@@ -1920,11 +2007,23 @@ document.getElementById("cashMovementForm")
 
     try {
 
+      if (
+        !exchangeRate ||
+        amountGnf === null ||
+        !Number.isFinite(amountGnf) ||
+        amountGnf <= 0
+      ) {
+        throw new Error("Montant ou taux de conversion invalide");
+      }
+
       await addCashMovement({
 
         type,
         category,
-        amount,
+        amount: amountGnf,
+        currency,
+        currencyAmount: amount,
+        exchangeRate,
         paymentMethod,
         comment
 

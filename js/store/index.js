@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const ok = await initCurrentUserContext();
 
   if (!ok) return;
+  initPaymentCurrencyOptions();
 
   // ==============================
   // 2. CONTRÔLER LA SESSION

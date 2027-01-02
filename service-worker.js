@@ -2,7 +2,7 @@
  * Service-worker (POS OFFLINE READY)
  ************************************************************/
 //const CACHE_NAME = "pos-cache-v5";
-const CACHE_STATIC = "pos-static";   // assets statiques
+const CACHE_STATIC = "pos-static-currency-v4";   // assets statiques
 const CACHE_DYNAMIC = "pos-dynamic"; // runtime cache
 
 // ✅ liste adaptée à TON arbo
@@ -50,6 +50,7 @@ const ASSETS = [
   "/js/admin/controllers/costController.js",
   "/js/admin/models/salesSupabase.js",
   "/js/admin/models/initData.js",
+  "/js/admin/models/cashmvtSupabase.js",
 
   /* JS STORE */
   "/js/store/articles.js",

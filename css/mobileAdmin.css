@@ -99,6 +99,13 @@
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
 
+.btn-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 /* ✅ MOBILE => FULL WIDTH MAIS PROPRE */
 @media (max-width:1200px) {
 
@@ -142,6 +149,131 @@
 .settings-label.safe {
   color: #27ae60;
   font-weight: 500;
+}
+
+.currency-rates-group {
+  width: 100%;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.currency-rates-group .settings-label {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1e3a5f;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.currency-rates-intro {
+  width: 100%;
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.currency-rates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.currency-rate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.currency-rate-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #334155;
+  font-weight: 600;
+}
+
+.currency-code-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.currency-rate-card label {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.currency-rate-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.currency-rate-control input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 8px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+}
+
+.currency-rate-control input:focus {
+  border-color: #3498db;
+  outline: 3px solid rgba(52, 152, 219, 0.15);
+}
+
+.currency-rates-save {
+  align-self: flex-start;
+  width: auto;
+  max-width: none;
+  min-width: 190px;
+}
+
+@media (max-width: 640px) {
+  .currency-rates-group {
+    padding: 14px;
+  }
+
+  .currency-rates-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .currency-rates-save {
+    width: 100%;
+  }
 }
 
 

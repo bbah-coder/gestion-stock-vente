@@ -49,29 +49,29 @@ function renderGlobalKPI(stats, context) {
   document.getElementById("globalTotal").innerHTML = `
     <div style="line-height:1.7;">
 
-      <div>💰 <strong>CA brut :</strong> ${formatPrice(totalBrut)} GNF</div>
+      <div>💰 <strong>CA brut :</strong> ${formatGnfCurrency(totalBrut)}</div>
       
       ${totalRemise > 0 ? `
       <div style="color:red;">
-        💸 <strong>Remise :</strong> - ${formatPrice(totalRemise)} GNF </div>` : ""}
+        💸 <strong>Remise :</strong> - ${formatGnfCurrency(totalRemise)} </div>` : ""}
       </div>
 
         ${totalRefunds > 0 ? `
-            <div style="color:#ef4444;">↩️ <strong>Retours remboursés :</strong> - ${formatPrice(totalRefunds)} GNF </div>` : ""}
+            <div style="color:#ef4444;">↩️ <strong>Retours remboursés :</strong> - ${formatGnfCurrency(totalRefunds)} </div>` : ""}
 
       <div>
         📊 <strong>CA net :</strong>
-        ${formatPrice(caNet)} GNF
+        ${formatGnfCurrency(caNet)}
       </div>
 
        <div style="color:orange;">
         🟠 <strong>Encours crédit :</strong>
-        ${formatPrice(encoursCurrent)} GNF
+        ${formatGnfCurrency(encoursCurrent)}
       </div>
 
       <div style="color:green;">
         ✅ <strong>CA encaissé :</strong>
-        ${formatPrice(totalEncaisseNet)} GNF
+        ${formatGnfCurrency(totalEncaisseNet)}
       </div>
 
       <div>
@@ -144,7 +144,7 @@ function renderStatsMobile(stats, context) {
     totalEncaisseNet - referenceCA;
 
   const displayAmountDiff =
-    `${amountDiff >= 0 ? "+" : "-"}${formatPrice(Math.abs(amountDiff))} GNF`;
+    `${amountDiff >= 0 ? "+" : "-"}${formatGnfCurrency(Math.abs(amountDiff))}`;
 
 
   const evolutionValue =
@@ -171,7 +171,7 @@ function renderStatsMobile(stats, context) {
       </div>
 
       <div class="top-product-ca">
-        ${formatPrice(p[1].encaisseNet)} GNF
+        ${formatGnfCurrency(p[1].encaisseNet)}
       </div>
 
     </div>
@@ -191,18 +191,18 @@ function renderStatsMobile(stats, context) {
       </div>
 
       <div class="bloc">
-        💰 CA brut : <strong>${formatPrice(totalBrut)} GNF</strong><br>
+        💰 CA brut : <strong>${formatGnfCurrency(totalBrut)}</strong><br>
         <span style="color:red;">
-          💸 Remise : - ${formatPrice(totalRemise)} GNF
+          💸 Remise : - ${formatGnfCurrency(totalRemise)}
         </span><br>
 
         <span style="color:#ef4444;">
-         ↩️ Retours client : - ${formatPrice(totalRefunds)} GNF
+         ↩️ Retours client : - ${formatGnfCurrency(totalRefunds)}
        </span><br>
 
-        📊 CA Net : <strong>${formatPrice(caNet)} GNF</strong><br>
-        🟠 Crédit : <strong>${formatPrice(encoursCurrent)} GNF</strong><br>
-        ✅ Encaissé : <strong>${formatPrice(totalEncaisseNet)} GNF</strong>
+        📊 CA Net : <strong>${formatGnfCurrency(caNet)}</strong><br>
+        🟠 Crédit : <strong>${formatGnfCurrency(encoursCurrent)}</strong><br>
+        ✅ Encaissé : <strong>${formatGnfCurrency(totalEncaisseNet)}</strong>
         
       </div>
 
@@ -216,7 +216,7 @@ function renderStatsMobile(stats, context) {
         📊 Vs ${labelCompare} :
 
         <div>
-          ${formatPrice(totalEncaisseNet)} GNF vs ${isMonth ? formatPrice(prevTotalCA) : formatPrice(lastYearTotalCA)} GNF
+          ${formatGnfCurrency(totalEncaisseNet)} vs ${isMonth ? formatGnfCurrency(prevTotalCA) : formatGnfCurrency(lastYearTotalCA)}
         </div>
         <div style="
             color:${amountDiff >= 0 ? '#16a34a' : '#ef4444'};
@@ -311,14 +311,14 @@ function renderStatsComparisonTable(stats, context) {
           <td>CA net</td>
 
           <td>
-            ✅ <strong>${formatPrice(lastYearTotalCA)} GNF encaissé</strong>
+            ✅ <strong>${formatGnfCurrency(lastYearTotalCA)} encaissé</strong>
           </td>
 
           <td>
-            ✅ <strong>${formatPrice(totalEncaisseNet)} GNF encaissé</strong>
+            ✅ <strong>${formatGnfCurrency(totalEncaisseNet)} encaissé</strong>
            ${encoursCurrent > 0
       ? `<div style="color:orange; font-size:12px;">
-                   🟠 ${formatPrice(encoursCurrent)} crédit
+                   🟠 ${formatGnfCurrency(encoursCurrent)} crédit
                  </div>`
       : ""
     }
@@ -348,15 +348,15 @@ function renderStatsComparisonTable(stats, context) {
           <td>📊 CA net / jour ouvert</td>
 
           <td>
-            ✅ <strong>${formatPrice(perDayPrev)} GNF</strong>
+            ✅ <strong>${formatGnfCurrency(perDayPrev)}</strong>
           </td>
 
           <td>
-            ✅ <strong>${formatPrice(perDayCurrent)} GNF</strong>
+            ✅ <strong>${formatGnfCurrency(perDayCurrent)}</strong>
 
            ${encoursCurrent > 0
       ? `<div style="color:orange; font-size:12px;">
-                   🟠 ${formatPrice(encoursCurrent / (nbDays || 1))} crédit
+                   🟠 ${formatGnfCurrency(encoursCurrent / (nbDays || 1))} crédit
                  </div>`
       : ""
     }
@@ -428,10 +428,10 @@ function renderComparisonMonthTable(stats, context) {
 
         <tr>
           <td>CA net</td>
-          <td><strong>✅ ${formatPrice(encaissePrev)} GNF encaissé </strong></td>
+          <td><strong>✅ ${formatGnfCurrency(encaissePrev)} encaissé </strong></td>
           <td><strong>
-            ✅ ${formatPrice(encaisseCurrent)} GNF encaissé </strong>
-            <div style="color:orange; font-size:12px;">🟠 ${formatPrice(encoursCurrent)} crédit</div>
+            ✅ ${formatGnfCurrency(encaisseCurrent)} encaissé </strong>
+            <div style="color:orange; font-size:12px;">🟠 ${formatGnfCurrency(encoursCurrent)} crédit</div>
           </td>
           <td>${calcDiff(encaisseCurrent, encaissePrev)}</td>
         </tr>
@@ -452,10 +452,10 @@ function renderComparisonMonthTable(stats, context) {
 
         <tr>
           <td>📊 CA net / jour ouvert</td>
-          <td><strong class="price-cell">✅ ${formatPrice(perDayPrev)} GNF encaissé</strong></td>
-          <td><strong>✅ ${formatPrice(perDayCurrent)} GNF encaissé</strong>
+          <td><strong class="price-cell">✅ ${formatGnfCurrency(perDayPrev)} encaissé</strong></td>
+          <td><strong>✅ ${formatGnfCurrency(perDayCurrent)} encaissé</strong>
             <div style="color:orange;font-size:12px;">
-              🟠 ${formatPrice(encoursCurrent / (nbDays || 1))} crédit
+              🟠 ${formatGnfCurrency(encoursCurrent / (nbDays || 1))} crédit
             </div>
           
           </td>
@@ -517,19 +517,19 @@ function renderSummaryTable(stats, context) {
       <tbody>
         <tr>
           <td>${value}</td>
-          <td><strong>${formatPrice(totalBrut)} GNF</strong></td>
+          <td><strong>${formatGnfCurrency(totalBrut)}</strong></td>
           <td style="color:red;">
-            ${totalRemise > 0 ? "- " + formatPrice(totalRemise) : "-"}
+            ${totalRemise > 0 ? "- " + formatGnfCurrency(totalRemise) : "-"}
           </td>
 
           <td style="color:red;">
-            ${totalRefunds > 0 ? "- " + formatPrice(totalRefunds) : "-"}
+            ${totalRefunds > 0 ? "- " + formatGnfCurrency(totalRefunds) : "-"}
           </td>
           <td>
-            ✅ <strong>${formatPrice(totalEncaisseNet)} GNF encaissé</strong>
+            ✅ <strong>${formatGnfCurrency(totalEncaisseNet)} encaissé</strong>
             ${encoursCurrent > 0
       ? `<div style="color:orange;font-size:12px;">
-                   🟠 ${formatPrice(encoursCurrent)} crédit
+                   🟠 ${formatGnfCurrency(encoursCurrent)} crédit
                  </div>`
       : ""
     }
@@ -580,23 +580,22 @@ function renderCategoryTable(stats, context) {
 
     row.innerHTML = `
       <td>${index === 0 ? "🥇 " : ""}${cat}</td>
-      <td><strong>${formatPrice(value.brut)} GNF</strong></td>
+      <td><strong>${formatGnfCurrency(value.brut)}</strong></td>
       <td style="color:red;">
-        ${value.remise > 0 ? "- " + formatPrice(value.remise) : "-"}
+        ${value.remise > 0 ? "- " + formatGnfCurrency(value.remise) : "-"}
       </td>
       <td style="color:#ef4444;">
    ${value.returns > 0
         ? "- " +
-        formatPrice(value.returns) +
-        " GNF"
+        formatGnfCurrency(value.returns)
         : "-"
       }
      </td>
       <td>
-        ✅ <strong>${formatPrice(value.encaisseNet)} GNF encaissé</strong>
+        ✅ <strong>${formatGnfCurrency(value.encaisseNet)} encaissé</strong>
         ${value.credit > 0
         ? `<div style="color:orange;font-size:12px;">
-               🟠 ${formatPrice(value.credit)} crédit
+               🟠 ${formatGnfCurrency(value.credit)} crédit
              </div>`
         : ""
       }
@@ -715,10 +714,10 @@ function renderTopProducts(stats, context) {
           <tr>
             <td>${i < 3 ? ["🥇", "🥈", "🥉"][i] : (i + 1) + ". "} ${name}</td>
 
-            <td><strong>${formatPrice(v.brut)} GNF</strong></td>
+            <td><strong>${formatGnfCurrency(v.brut)}</strong></td>
 
             <td style="color:red;">${v.remise > 0
-        ? `- ${formatPrice(v.remise)} GNF`
+        ? `- ${formatGnfCurrency(v.remise)}`
         : "-"
       }
             </td>
@@ -726,15 +725,15 @@ function renderTopProducts(stats, context) {
           <td style="color:#ef4444;">
               ${v.returns > 0
         ? "- " +
-        formatPrice(v.returns) + " GNF" : "-"
+        formatGnfCurrency(v.returns) : "-"
       }
           </td>
             
             <td>
-              <strong class="price-cell">✅ ${formatPrice(v.encaisseNet)} GNF encaissé</strong>
+              <strong class="price-cell">✅ ${formatGnfCurrency(v.encaisseNet)} encaissé</strong>
                 ${v.credit > 0 ? `
                 <div style="color:orange; font-size:12px;">
-                   🟠 ${formatPrice(v.credit)} crédit
+                   🟠 ${formatGnfCurrency(v.credit)} crédit
                 </div>` : ""}
             </td>
 

@@ -73,13 +73,13 @@ function renderLowStock() {
         ${promo > 0
           ? `
           <span class="price-old">
-            ${formatPrice(price)} GNF
+            ${formatGnfCurrency(price)}
           </span><br>
           <span class="price-new">
-            ${formatPrice(finalPrice)} GNF
+            ${formatGnfCurrency(finalPrice)}
           </span>
         `
-          : `${formatPrice(price)} GNF`
+          : `${formatGnfCurrency(price)}`
         }
       </td>
 	  <td>
